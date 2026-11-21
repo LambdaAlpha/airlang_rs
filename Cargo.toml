@@ -2,10 +2,11 @@
 resolver = "3"
 
 members = [
-    "lib", # core
-    "ext", # std
+    "lib",    # core
+    "ext",    # std
     "bin",
     "dev",
+    "syntax", # new syntax crate
 ]
 
 [workspace.lints.rust]
