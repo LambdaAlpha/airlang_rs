@@ -13,7 +13,7 @@
 
 - **Whitespace**: space, tab, LF, and CRLF. A lone CR is invalid everywhere.
 - **Graphic characters**: ASCII `0x20`–`0x7E`.
-- **Delimiters**: space ` `, `,`, `;`, `(`, `)`, `[`, `]`, `{`, `}`, `<`, `>`, and `'`.
+- **Delimiters**: space ` `, `,`, `;`, `:`, `(`, `)`, `[`, `]`, `{`, `}`, `<`, `>`, and `'`.
 - **Word**: the longest sequence of non-delimiter graphic characters.
 
 ### 2.2 Syntax Forms
@@ -82,8 +82,6 @@ str2
 +
 +=
 +u
-:a
-a:
 ?a
 a?
 !
@@ -188,18 +186,19 @@ Examples:
 (a b c)
 ```
 
-### 3.5 Map
+### 3.5 Map and KeyValue
 
 A map is an ordered map of arbitrary length. Keys are arbitrary Unicode strings, values are arbitrary values, and duplicate keys are not allowed.
 
 A map is written as `{...}`. Entries are separated by `,`; a trailing comma is optional.
 
-An entry is `key : value`; the key is a text form and the value is an unbounded form.
+An entry is `key: value`; the key is written as a plain id or a text form, and the value is an unbounded form.
+
+A key-value pair is written as `key: value`; the key is written as a plain id or a text form, and the value is an unbounded form.
 
 Syntactic sugar:
 
-- When the value is a unit, only the key may be written.
-- A map key can be written in literal form if it is a plain id and contains no `:`.
+- When a map value is a unit, only the key may be written.
 
 Examples:
 
@@ -208,15 +207,20 @@ Examples:
 {a: 1, b: 2}
 {a: 1, b: 2,}
 {a, b: c}
-{a: b : c}
 {'a': 1}
+
+a b c: d
+a: c d e
+a: b: c
+a b c; d e: f
+a: b; c d
 ```
 
 ### 3.6 Tree
 
 A tree is a binary tree; a node's left and right subtrees cannot both be empty.
 
-A tree value is written as one kind of unbounded form: a sequence of bounded forms `a1 a2 ... an` separated by whitespace; comments are allowed. In `a b c`, `a` is the left subtree, `b` is the root, and `c` is the right subtree. If `a` or `c` is `_`, that subtree is empty.
+A tree value is written as a sequence of an odd number of forms `a1 a2 ... an` separated by whitespace; comments are allowed. In `a b c`, `a` is the left subtree, `b` is the root, and `c` is the right subtree. If `a` or `c` is `_`, that subtree is empty.
 
 The sequence is parsed into a tree by right association. Semicolons adjust the association order: `a1 a2 ... ai; aj ... an` associates like `<a1 a2 ... ai> aj ... an`. A trailing semicolon is optional.
 
@@ -272,6 +276,7 @@ A comma, colon, semicolon, or right delimiter may be immediately preceded by a v
 [a,b]
 [a,!'b']
 {a:b}
+a:b
 {a:!'b' c}
 a;b c
 a;!'b' c d

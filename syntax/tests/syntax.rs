@@ -299,7 +299,7 @@ fn parse_maps() {
     );
     assert_eq!(parse("{a : 1, b}"), map(vec![("a", int("1", 10)), ("b", Repr::Bit(Bit::new()))]));
     assert_eq!(parse("{a: b, c: d}"), map(vec![("a", id("b")), ("c", id("d"))]));
-    assert_eq!(parse("{a : b : c}"), map(vec![("a", tree3(id("b"), id(":"), id("c")))]));
+    assert_eq!(parse("{a: [b: c]}"), map(vec![("a", list(vec![Repr::key_value("b", id("c"))]))]));
     assert_eq!(parse("{'中文' : 1}"), map(vec![("中文", int("1", 10))]));
     assert_eq!(parse("{true : 1}"), map(vec![("true", int("1", 10))]));
     assert_eq!(parse("{123 : 1}"), map(vec![("123", int("1", 10))]));
@@ -312,6 +312,9 @@ fn parse_maps() {
     parse_err("{a:![] b}");
     parse_err("{a ![]:b}");
     parse_err("{a: b,c: d}");
+    parse_err("{a: b c: d}");
+    assert_eq!(parse("{a: b : c}"), map(vec![("a", Repr::key_value("b", id("c")))]));
+    parse_err("{a: b c:(d) e}");
 }
 
 #[test]
@@ -402,12 +405,14 @@ fn parse_no_comma_forms() {
 
 #[test]
 fn bare_word_contexts() {
-    assert_eq!(parse("a:b"), id("a:b"));
-    assert_eq!(parse(":"), id(":"));
-    assert_eq!(parse(":a"), id(":a"));
-    assert_eq!(parse("a:"), id("a:"));
+    assert_eq!(parse("a-b"), id("a-b"));
+    assert_eq!(parse("a?"), id("a?"));
     assert_eq!(parse("!"), id("!"));
     assert_eq!(parse("?"), id("?"));
+    parse_err("a:b");
+    parse_err(":");
+    parse_err(":a");
+    parse_err("a:");
     assert_eq!(parse("{true: 1}"), map(vec![("true", int("1", 10))]));
     assert_eq!(parse("{false: 1}"), map(vec![("false", int("1", 10))]));
     assert_eq!(parse("{_: 1}"), map(vec![("_", int("1", 10))]));
@@ -423,8 +428,8 @@ fn bare_word_contexts() {
             Repr::Bit(Bit::from_bool(false)),
         ])
     );
-    assert_eq!(parse("(, :)"), tuple(vec![id(":")]));
-    assert_eq!(parse("(, a:b 1)"), tuple(vec![id("a:b"), int("1", 10)]));
+    parse_err("(, :)");
+    parse_err("(, a:b 1)");
     assert_eq!(parse("[, _]"), list(vec![id("_")]));
     parse_err("(, 123abc)");
 
@@ -433,9 +438,9 @@ fn bare_word_contexts() {
     assert_eq!(parse("{, true 1}"), map(vec![("true", int("1", 10))]));
     assert_eq!(parse("{, . 1}"), map(vec![(".", int("1", 10))]));
     assert_eq!(parse("{, 123 1}"), map(vec![("123", int("1", 10))]));
-    assert_eq!(parse("{, a:b 1}"), map(vec![("a:b", int("1", 10))]));
-    assert_eq!(parse("{, : 1}"), map(vec![(":", int("1", 10))]));
-    assert_eq!(parse("{, a b:c}"), map(vec![("a", id("b:c"))]));
+    parse_err("{, a:b 1}");
+    parse_err("{, : 1}");
+    parse_err("{, a b:c}");
 }
 
 #[test]
@@ -606,8 +611,11 @@ fn formatting_roundtrip() {
         parse("{'a': b}"),
         parse("{'a:b' : c}"),
         parse("{a, b : c}"),
-        parse("{a : b : c}"),
+        parse("{a: [b: c]}"),
         parse("a b c"),
+        parse("a b c: d"),
+        parse("a: b: c"),
+        parse("{a: b: c}"),
         parse("_ a b"),
         parse("a b _"),
         parse("a b c d e"),
@@ -617,7 +625,7 @@ fn formatting_roundtrip() {
         parse("(, 1 2 3)"),
         parse("(, _ . true false)"),
         parse("{, a <b c d>}"),
-        parse("{, a:b 1}"),
+        parse("{, a b}"),
         parse("{, a _}"),
     ];
     for repr in cases {
@@ -668,7 +676,7 @@ fn error_location_and_diagram() {
     assert_eq!(error.source(), "c ]");
     assert_eq!(
         format!("{error}"),
-        "parse error: unexpected `]`\n  --> line 2, column 3\n   |\n 2 | c ]\n   |   ^"
+        "parse error: expected a form\n  --> line 2, column 3\n   |\n 2 | c ]\n   |   ^"
     );
 
     let error = "a b\r\nc ]".parse::<Repr>().unwrap_err();

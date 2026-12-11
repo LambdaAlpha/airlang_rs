@@ -8,6 +8,7 @@ use bigdecimal::BigDecimal;
 use crate::type_::Bit;
 use crate::type_::Decimal;
 use crate::type_::Int;
+use crate::type_::KeyValue;
 use crate::type_::List;
 use crate::type_::Map;
 use crate::type_::Text;
@@ -42,6 +43,7 @@ pub enum ReprType {
     Tuple,
     Map,
     Tree,
+    KeyValue,
     Other,
 }
 
@@ -222,7 +224,7 @@ fn is_word_char(c: char) -> bool {
 }
 
 fn is_delimiter(c: char) -> bool {
-    matches!(c, ' ' | ',' | ';' | '(' | ')' | '[' | ']' | '{' | '}' | '<' | '>' | '\'')
+    matches!(c, ' ' | ',' | ';' | ':' | '(' | ')' | '[' | ']' | '{' | '}' | '<' | '>' | '\'')
 }
 
 fn fmt_text_multiline(text: &str, f: &mut dyn Write) -> std::fmt::Result {
@@ -442,17 +444,34 @@ impl<T: FmtRepr> FmtRepr for Map<T> {
 fn fmt_map_entry(
     key: &str, value: &dyn FmtRepr, options: FmtOptions, f: &mut dyn Write,
 ) -> std::fmt::Result {
+    fmt_key(key, options, f)?;
+    if !options.normalized && !options.id_mode && value.is_unit() {
+        return Ok(());
+    }
+    f.write_str(" : ")?;
+    value.fmt(options, f)
+}
+
+fn fmt_key(key: &str, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
     let text_key = options.normalized || options.id_mode;
     if text_key || !map_key_form(key) {
         fmt_text_literal(key, f)?;
     } else {
         f.write_str(key)?;
     }
-    if !options.normalized && !options.id_mode && value.is_unit() {
-        return Ok(());
+    Ok(())
+}
+
+impl<T: FmtRepr> FmtRepr for KeyValue<T> {
+    fn fmt(&self, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
+        fmt_key(self.key(), options, f)?;
+        f.write_str(" : ")?;
+        self.value().fmt(options, f)
     }
-    f.write_str(" : ")?;
-    value.fmt(options, f)
+
+    fn get_type(&self) -> ReprType {
+        ReprType::KeyValue
+    }
 }
 
 impl<T: FmtRepr> FmtRepr for Tree<T> {
@@ -521,7 +540,7 @@ fn fmt_tree_right<T: FmtRepr>(
 fn fmt_tree_value<T: FmtRepr>(
     value: &T, options: FmtOptions, f: &mut dyn Write,
 ) -> std::fmt::Result {
-    if value.get_type() == ReprType::Tree {
+    if matches!(value.get_type(), ReprType::Tree | ReprType::KeyValue) {
         f.write_char('<')?;
         value.fmt(options, f)?;
         return f.write_char('>');
@@ -595,3 +614,4 @@ impl_display_debug_for_fmt_repr!(Text);
 impl_display_debug_for_fmt_repr!(<T> List<T>);
 impl_display_debug_for_fmt_repr!(<T> Map<T>);
 impl_display_debug_for_fmt_repr!(<T> Tree<T>);
+impl_display_debug_for_fmt_repr!(<T> KeyValue<T>);

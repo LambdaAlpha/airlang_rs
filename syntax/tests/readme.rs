@@ -60,7 +60,7 @@ fn text_examples() {
 
 #[test]
 fn id_examples() {
-    for src in ["a", "a_string", "str2", "%", "+", "+=", "+u", ":a", "a:", "?a", "a?", "!", "?"] {
+    for src in ["a", "a_string", "str2", "%", "+", "+=", "+u", "?a", "a?", "!", "?"] {
         assert_eq!(parse(src), id(src), "id literal `{src}`");
     }
 
@@ -123,8 +123,13 @@ fn list_and_map_examples() {
         "{a: 1, b: 2}",
         "{a: 1, b: 2,}",
         "{a, b: c}",
-        "{a: b : c}",
+        "{a: [b: c]}",
         "{'a': 1}",
+        "a b c: d",
+        "a: c d e",
+        "a: b: c",
+        "a b c; d e: f",
+        "a: b; c d",
     ] {
         let _ = parse(src);
     }
@@ -166,6 +171,7 @@ fn invalid_separation_examples() {
         "[a,b]",
         "[a,!'b']",
         "{a:b}",
+        "a:b",
         "{a:!'b' c}",
         "a;b c",
         "a;!'b' c d",

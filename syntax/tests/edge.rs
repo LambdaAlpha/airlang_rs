@@ -215,7 +215,8 @@ fn map_value_edges() {
     assert_eq!(parse("{a : _ b c}"), map(vec![("a", tree(None, id("b"), Some(leaf(id("c")))))]));
     parse_err("{a : _}");
     roundtrip(&parse("{a : _ b c}"));
-    roundtrip(&parse("{a : b : c}"));
+    assert_eq!(parse("{a : b : c}"), map(vec![("a", Repr::key_value("b", id("c")))]));
+    roundtrip(&parse("{a: [b: c]}"));
 }
 
 #[test]

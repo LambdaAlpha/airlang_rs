@@ -3,5 +3,5 @@ pub(crate) fn is_graphic(c: char) -> bool {
 }
 
 pub(crate) fn is_delimiter(c: char) -> bool {
-    matches!(c, ' ' | ',' | ';' | '(' | ')' | '[' | ']' | '{' | '}' | '<' | '>' | '\'')
+    matches!(c, ' ' | ',' | ';' | ':' | '(' | ')' | '[' | ']' | '{' | '}' | '<' | '>' | '\'')
 }

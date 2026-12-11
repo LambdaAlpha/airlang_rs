@@ -12,6 +12,7 @@ use crate::parser::parse;
 use crate::type_::Bit;
 use crate::type_::Decimal;
 use crate::type_::Int;
+use crate::type_::KeyValue;
 use crate::type_::List;
 use crate::type_::Map;
 use crate::type_::Text;
@@ -27,6 +28,7 @@ pub enum Repr {
     List(List<Repr>),
     Map(Map<Repr>),
     Tree(Tree<Repr>),
+    KeyValue(Box<KeyValue<Repr>>),
 }
 
 impl Repr {
@@ -52,6 +54,10 @@ impl Repr {
 
     pub fn tree(left: Option<Box<Tree<Repr>>>, root: Repr, right: Option<Box<Tree<Repr>>>) -> Self {
         Repr::Tree(Tree::new(left, root, right))
+    }
+
+    pub fn key_value(key: impl Into<String>, value: Repr) -> Self {
+        Repr::KeyValue(Box::new(KeyValue::new(key, value)))
     }
 
     pub fn is_empty_bit(&self) -> bool {
@@ -107,6 +113,12 @@ impl From<Tree<Repr>> for Repr {
     }
 }
 
+impl From<KeyValue<Repr>> for Repr {
+    fn from(value: KeyValue<Repr>) -> Self {
+        Repr::KeyValue(Box::new(value))
+    }
+}
+
 impl ParseRepr for Repr {
     fn as_text(&self) -> Option<&str> {
         match self {
@@ -134,6 +146,7 @@ impl FmtRepr for Repr {
             Repr::List(value) => FmtRepr::fmt(value, options, f),
             Repr::Map(value) => FmtRepr::fmt(value, options, f),
             Repr::Tree(value) => FmtRepr::fmt(value, options, f),
+            Repr::KeyValue(value) => FmtRepr::fmt(value.as_ref(), options, f),
         }
     }
 
@@ -158,6 +171,7 @@ impl FmtRepr for Repr {
             },
             Repr::Map(_) => ReprType::Map,
             Repr::Tree(_) => ReprType::Tree,
+            Repr::KeyValue(_) => ReprType::KeyValue,
         }
     }
 

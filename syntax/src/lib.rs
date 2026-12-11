@@ -24,6 +24,7 @@ pub use self::schema::SchemaSet;
 pub use self::type_::Bit;
 pub use self::type_::Decimal;
 pub use self::type_::Int;
+pub use self::type_::KeyValue;
 pub use self::type_::List;
 pub use self::type_::Map;
 pub use self::type_::Text;
