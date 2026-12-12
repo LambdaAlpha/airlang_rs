@@ -17,8 +17,8 @@ use crate::type_::Tree;
 /// Formatting options.
 #[derive(Default, Copy, Clone, Debug, PartialEq, Eq)]
 pub struct FmtOptions {
-    /// Compact, deterministic, single-line output.
-    pub id_mode: bool,
+    /// Deterministic, single-line output.
+    pub compact: bool,
     /// Explicit prefixes and quotes instead of shorthands.
     pub normalized: bool,
     /// Multi-line containers and text.
@@ -38,7 +38,7 @@ pub enum ReprType {
     Int,
     Decimal,
     Text,
-    Id,
+    LeanText,
     List,
     Tuple,
     Map,
@@ -76,7 +76,7 @@ impl<T: FmtRepr + ?Sized> FmtRepr for &T {
 
 impl FmtRepr for Bit {
     fn fmt(&self, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
-        if options.normalized || options.id_mode {
+        if options.normalized || options.compact {
             f.write_str("bit<'B")?;
             f.write_str(&self.to_binary_string())?;
             return f.write_str("'>");
@@ -106,7 +106,7 @@ impl FmtRepr for Bit {
 
 impl FmtRepr for Int {
     fn fmt(&self, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
-        if options.normalized || options.id_mode {
+        if options.normalized || options.compact {
             f.write_str("integer<'")?;
             if self.is_negative() {
                 f.write_char('-')?;
@@ -130,7 +130,7 @@ impl FmtRepr for Int {
 
 impl FmtRepr for Decimal {
     fn fmt(&self, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
-        if options.normalized || options.id_mode {
+        if options.normalized || options.compact {
             f.write_str("decimal<'")?;
             decimal_normalized(self, f)?;
             return f.write_str("'>");
@@ -178,30 +178,30 @@ fn decimal_normalized(decimal: &Decimal, f: &mut dyn Write) -> std::fmt::Result 
 
 impl FmtRepr for Text {
     fn fmt(&self, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
-        if self.is_id() {
-            if options.normalized || options.id_mode {
-                f.write_str("id<")?;
-                fmt_text_literal(self.as_str(), f)?;
-                return f.write_char('>');
+        if self.is_lean() {
+            if options.normalized || options.compact {
+                f.write_char('_')?;
+                return fmt_text_literal(self.as_str(), f);
             }
-            if id_form(self.as_str()) {
+            if plain_form(self.as_str()) {
                 return f.write_str(self.as_str());
             }
-            f.write_str("id")?;
+            f.write_char('_')?;
             return fmt_text_literal(self.as_str(), f);
         }
-        if options.id_mode || !options.pretty {
+        if options.compact || !options.pretty {
             return fmt_text_literal(self.as_str(), f);
         }
         fmt_text_multiline(self.as_str(), f)
     }
 
     fn get_type(&self) -> ReprType {
-        if self.is_id() { ReprType::Id } else { ReprType::Text }
+        if self.is_lean() { ReprType::LeanText } else { ReprType::Text }
     }
 }
 
-fn id_form(text: &str) -> bool {
+/// True when a lean text can be written literally in a value position.
+fn plain_form(text: &str) -> bool {
     if text.is_empty() || !text.chars().all(is_word_char) {
         return false;
     }
@@ -384,7 +384,7 @@ impl<T: FmtRepr> FmtRepr for List<T> {
             f.write_char(open)?;
             return f.write_char(close);
         }
-        let pretty = options.pretty && !options.id_mode && self.len() >= 2;
+        let pretty = options.pretty && !options.compact && self.len() >= 2;
         f.write_char(open)?;
         if pretty {
             f.write_char('\n')?;
@@ -415,7 +415,7 @@ impl<T: FmtRepr> FmtRepr for Map<T> {
         if self.is_empty() {
             return f.write_str("{}");
         }
-        let pretty = options.pretty && !options.id_mode && self.len() >= 2;
+        let pretty = options.pretty && !options.compact && self.len() >= 2;
         f.write_char('{')?;
         if pretty {
             f.write_char('\n')?;
@@ -445,7 +445,7 @@ fn fmt_map_entry(
     key: &str, value: &dyn FmtRepr, options: FmtOptions, f: &mut dyn Write,
 ) -> std::fmt::Result {
     fmt_key(key, options, f)?;
-    if !options.normalized && !options.id_mode && value.is_unit() {
+    if !options.normalized && !options.compact && value.is_unit() {
         return Ok(());
     }
     f.write_str(" : ")?;
@@ -453,8 +453,8 @@ fn fmt_map_entry(
 }
 
 fn fmt_key(key: &str, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
-    let text_key = options.normalized || options.id_mode;
-    if text_key || !map_key_form(key) {
+    let quoted = options.normalized || options.compact;
+    if quoted || !map_key_form(key) {
         fmt_text_literal(key, f)?;
     } else {
         f.write_str(key)?;
@@ -477,7 +477,7 @@ impl<T: FmtRepr> FmtRepr for KeyValue<T> {
 impl<T: FmtRepr> FmtRepr for Tree<T> {
     fn fmt(&self, mut options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
         options.pretty = false;
-        let allow_semicolon = !options.normalized && !options.id_mode;
+        let allow_semicolon = !options.normalized && !options.compact;
         fmt_tree_sequence(self, options, allow_semicolon, f)
     }
 
@@ -492,7 +492,7 @@ fn fmt_tree_sequence<T: FmtRepr>(
     if tree.is_leaf() {
         return fmt_tree_value(tree.root(), options, f);
     }
-    let semicolon_style = !options.normalized && !options.id_mode;
+    let semicolon_style = !options.normalized && !options.compact;
     match tree.left() {
         None => f.write_char('_')?,
         Some(left) => fmt_tree_left(left, options, allow_semicolon, semicolon_style, f)?,

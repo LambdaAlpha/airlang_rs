@@ -509,7 +509,7 @@ impl<'a, T: ParseRepr, E: Display> Parser<'a, T, E> {
         } else if let Some(f) = word.chars().next().and_then(|c| self.schemas.first_fn(c)) {
             f(word).map_err(|e| self.err_at(pos, e.to_string()))?
         } else {
-            T::from(Text::id(word.to_owned()))
+            T::from(Text::lean(word.to_owned()))
         };
         Ok(Node::Value { value, pos })
     }

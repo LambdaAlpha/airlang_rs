@@ -1,27 +1,29 @@
 use std::borrow::Borrow;
 use std::ops::Deref;
 
-/// A text or Id value.
+/// A text or lean text value.
 ///
-/// Text and Id values share this type. `id` is `false` for text values and
-/// `true` for Id values. The flag participates in equality.
+/// Text and lean text values share this type. `lean` is `false` for text
+/// values and `true` for lean text values. The flag participates in
+/// equality.
 #[derive(Clone, Default, PartialEq, Eq, Hash)]
 pub struct Text {
     value: String,
-    id: bool,
+    lean: bool,
 }
 
 impl Text {
     pub fn new(value: impl Into<String>) -> Self {
-        Self { value: value.into(), id: false }
+        Self { value: value.into(), lean: false }
     }
 
-    pub fn id(value: impl Into<String>) -> Self {
-        Self { value: value.into(), id: true }
+    pub fn lean(value: impl Into<String>) -> Self {
+        Self { value: value.into(), lean: true }
     }
 
-    pub fn is_id(&self) -> bool {
-        self.id
+    /// True for lean text values, false for text values.
+    pub fn is_lean(&self) -> bool {
+        self.lean
     }
 
     pub fn as_str(&self) -> &str {

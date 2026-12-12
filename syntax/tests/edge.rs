@@ -30,10 +30,10 @@ fn roundtrip(repr: &Repr) {
     let options = [
         FmtOptions::default(),
         FmtOptions { normalized: true, ..Default::default() },
-        FmtOptions { id_mode: true, ..Default::default() },
+        FmtOptions { compact: true, ..Default::default() },
         FmtOptions { pretty: true, ..Default::default() },
         FmtOptions { normalized: true, pretty: true, ..Default::default() },
-        FmtOptions { id_mode: true, pretty: true, ..Default::default() },
+        FmtOptions { compact: true, pretty: true, ..Default::default() },
     ];
     for option in options {
         let formatted = fmt(repr, option);
@@ -44,8 +44,8 @@ fn roundtrip(repr: &Repr) {
     }
 }
 
-fn id(value: &str) -> Repr {
-    Repr::id(value)
+fn lean_text(value: &str) -> Repr {
+    Repr::lean_text(value)
 }
 
 fn text(value: &str) -> Repr {
@@ -157,22 +157,22 @@ fn text_edges() {
         text("a\r\nb\n"),
         text("a\tb"),
         text("a b"),
-        id(""),
-        id(" "),
-        id("'"),
-        id("\""),
-        id("()[]{}<>"),
-        id("!?:;.,"),
-        id("123"),
-        id("true"),
-        id("key"),
+        lean_text(""),
+        lean_text(" "),
+        lean_text("'"),
+        lean_text("\""),
+        lean_text("()[]{}<>"),
+        lean_text("!?:;.,"),
+        lean_text("123"),
+        lean_text("true"),
+        lean_text("key"),
         text("中文🜁"),
         text(&all_ascii),
     ] {
         roundtrip(&value);
     }
-    parse_err("id'中文'");
-    parse_err("id'\u{7f}'");
+    parse_err("_'中文'");
+    parse_err("_'\u{7f}'");
     parse_err("'a\nb'");
 }
 
@@ -194,7 +194,10 @@ fn map_key_edges() {
     assert_eq!(parse("{. : 1}"), map(vec![(".", int(1))]));
     assert_eq!(parse("{! : 1}"), map(vec![("!", int(1))]));
     assert_eq!(parse("{? : 1}"), map(vec![("?", int(1))]));
-    assert_eq!(parse("{'a', b : c}"), map(vec![("a", Repr::Bit(Bit::new())), ("b", id("c"))]));
+    assert_eq!(
+        parse("{'a', b : c}"),
+        map(vec![("a", Repr::Bit(Bit::new())), ("b", lean_text("c"))])
+    );
     assert_eq!(parse("{'a'}"), map(vec![("a", Repr::Bit(Bit::new()))]));
     assert_eq!(
         parse("{a : 1, '' : 2, \"\" : 3}"),
@@ -212,19 +215,28 @@ fn quote_key(key_text: &str) -> String {
 fn map_value_edges() {
     assert_eq!(parse("{a : .}"), map(vec![("a", Repr::Bit(Bit::new()))]));
     assert_eq!(parse("{a}"), map(vec![("a", Repr::Bit(Bit::new()))]));
-    assert_eq!(parse("{a : _ b c}"), map(vec![("a", tree(None, id("b"), Some(leaf(id("c")))))]));
+    assert_eq!(
+        parse("{a : _ b c}"),
+        map(vec![("a", tree(None, lean_text("b"), Some(leaf(lean_text("c")))))])
+    );
     parse_err("{a : _}");
     roundtrip(&parse("{a : _ b c}"));
-    assert_eq!(parse("{a : b : c}"), map(vec![("a", Repr::key_value("b", id("c")))]));
+    assert_eq!(parse("{a : b : c}"), map(vec![("a", Repr::key_value("b", lean_text("c")))]));
     roundtrip(&parse("{a: [b: c]}"));
 }
 
 #[test]
 fn sequence_edges() {
-    assert_eq!(parse("a\r\nb\r\nc"), tree3(id("a"), id("b"), id("c")));
+    assert_eq!(parse("a\r\nb\r\nc"), tree3(lean_text("a"), lean_text("b"), lean_text("c")));
     parse_err("a![]b c");
-    assert_eq!(parse("[_ a b]"), list(vec![tree(None, id("a"), Some(leaf(id("b"))))]));
-    assert_eq!(parse("[a b _]"), list(vec![tree(Some(leaf(id("a"))), id("b"), None)]));
+    assert_eq!(
+        parse("[_ a b]"),
+        list(vec![tree(None, lean_text("a"), Some(leaf(lean_text("b"))))])
+    );
+    assert_eq!(
+        parse("[a b _]"),
+        list(vec![tree(Some(leaf(lean_text("a"))), lean_text("b"), None)])
+    );
     parse_err("[a![]b c]");
     roundtrip(&parse("[_ a b]"));
     roundtrip(&parse("[a b _]"));
@@ -236,7 +248,7 @@ fn sequence_edges() {
     parse_err("'a'[b]");
     parse_err("<a>[b]");
     parse_err("bit'01'[a]");
-    parse_err("id'x'[a]");
+    parse_err("_'x'[a]");
 }
 
 #[test]
@@ -249,15 +261,15 @@ fn prefix_edges() {
     parse_err(".(a)");
     parse_err("bit(a)");
     parse_err("integer(a)");
-    parse_err("id(a)");
-    parse_err("_'a'");
+    parse_err("_(a)");
+    assert_eq!(parse("_'a'"), lean_text("a"));
     parse_err("_a'x'");
 
     assert_eq!(parse("bit< ![] '01' >"), parse("bit'01'"));
-    assert_eq!(parse("id< ![] '[x]' >"), id("[x]"));
+    assert_eq!(parse("_< ![] '[x]' >"), lean_text("[x]"));
     assert_eq!(parse("integer< ![] '-123' >"), int(-123));
     assert_eq!(parse("integer'D12'_'3'"), int(123));
-    assert_eq!(parse("id'[x]'_'[y]'"), id("[x][y]"));
+    assert_eq!(parse("_'[x]'_'[y]'"), lean_text("[x][y]"));
     assert_eq!(parse("bit'01'_'10'"), parse("bit'0110'"));
 }
 
@@ -282,17 +294,17 @@ fn container_merge_edges() {
 
 #[test]
 fn comments_edges() {
-    assert_eq!(parse("!<'comment'> a"), id("a"));
+    assert_eq!(parse("!<'comment'> a"), lean_text("a"));
     assert_eq!(parse("a ![] b c"), parse("a b c"));
     parse_err("a![]b c");
-    assert_eq!(parse("!{a : 1} a"), id("a"));
-    assert_eq!(parse("![a, b] a"), id("a"));
+    assert_eq!(parse("!{a : 1} a"), lean_text("a"));
+    assert_eq!(parse("![a, b] a"), lean_text("a"));
     assert_eq!(parse("!<1> a b c"), parse("a b c"));
     assert_eq!(parse("[] !<1>"), list(vec![]));
     assert_eq!(parse("[![]]"), list(vec![]));
-    assert_eq!(parse("![] a"), id("a"));
-    assert_eq!(parse("a !<x>"), id("a"));
-    assert_eq!(parse("[a !<x>]"), list(vec![id("a")]));
+    assert_eq!(parse("![] a"), lean_text("a"));
+    assert_eq!(parse("a !<x>"), lean_text("a"));
+    assert_eq!(parse("[a !<x>]"), list(vec![lean_text("a")]));
     assert_eq!(parse("a !<x>; b c"), parse("a b c"));
     parse_err("[!<x>(a)]");
     parse_err("{a: !<x>b}");
@@ -312,9 +324,9 @@ fn comments_edges() {
 
 #[test]
 fn comment_boundaries() {
-    assert_eq!(parse("[a ![]]"), list(vec![id("a")]));
-    assert_eq!(parse("[a, ![]]"), list(vec![id("a")]));
-    assert_eq!(parse("[![] a]"), list(vec![id("a")]));
+    assert_eq!(parse("[a ![]]"), list(vec![lean_text("a")]));
+    assert_eq!(parse("[a, ![]]"), list(vec![lean_text("a")]));
+    assert_eq!(parse("[![] a]"), list(vec![lean_text("a")]));
     assert_eq!(parse("{a ![]}"), map(vec![("a", Repr::Bit(Bit::new()))]));
     assert_eq!(parse("bit<'01' ![]>"), parse("bit'01'"));
 
@@ -328,9 +340,9 @@ fn comment_boundaries() {
 
 #[test]
 fn delimiter_spacing() {
-    assert_eq!(parse("[a, b]"), list(vec![id("a"), id("b")]));
-    assert_eq!(parse("[a ![], b]"), list(vec![id("a"), id("b")]));
-    assert_eq!(parse("[a, ![] b]"), list(vec![id("a"), id("b")]));
+    assert_eq!(parse("[a, b]"), list(vec![lean_text("a"), lean_text("b")]));
+    assert_eq!(parse("[a ![], b]"), list(vec![lean_text("a"), lean_text("b")]));
+    assert_eq!(parse("[a, ![] b]"), list(vec![lean_text("a"), lean_text("b")]));
     parse_err("[a,b]");
     parse_err("[a ![],b]");
     parse_err("[a,![] b]");
@@ -343,8 +355,8 @@ fn delimiter_spacing() {
     parse_err("a;![] b c");
 
     assert_eq!(parse("<a> b c"), parse("a b c"));
-    assert_eq!(parse("<a> ![]"), id("a"));
-    assert_eq!(parse("<a ![]>"), id("a"));
+    assert_eq!(parse("<a> ![]"), lean_text("a"));
+    assert_eq!(parse("<a ![]>"), lean_text("a"));
     parse_err("<a>1 c");
     parse_err("<a>![]");
 }
@@ -352,9 +364,9 @@ fn delimiter_spacing() {
 #[test]
 fn group_edges() {
     assert_eq!(parse("<'a'>"), text("a"));
-    assert_eq!(parse("<a>"), id("a"));
-    assert_eq!(parse("<<a>>"), id("a"));
-    assert_eq!(parse("<<a b c>>"), tree3(id("a"), id("b"), id("c")));
+    assert_eq!(parse("<a>"), lean_text("a"));
+    assert_eq!(parse("<<a>>"), lean_text("a"));
+    assert_eq!(parse("<<a b c>>"), tree3(lean_text("a"), lean_text("b"), lean_text("c")));
     roundtrip(&parse("<[a][b]>"));
     parse_err("<a b>");
     parse_err("<>");
@@ -363,7 +375,7 @@ fn group_edges() {
 #[test]
 fn no_comma_edges() {
     assert_eq!(parse("(, 1 2)"), tuple(vec![int(1), int(2)]));
-    assert_eq!(parse("[, a b]"), list(vec![id("a"), id("b")]));
+    assert_eq!(parse("[, a b]"), list(vec![lean_text("a"), lean_text("b")]));
     assert_eq!(parse("{, a .}"), map(vec![("a", Repr::Bit(Bit::new()))]));
     assert_eq!(parse("{, a [1, 2] b 3}"), {
         let mut map_value = Map::new();
@@ -393,7 +405,7 @@ fn schema_edges() {
     assert_eq!(airlang_syntax::parse_with::<Repr, _>("same'(a)'", &schemas).unwrap(), text("(a)"));
     assert_eq!(
         airlang_syntax::parse_with::<Repr, _>("same([a][b])", &schemas).unwrap(),
-        tuple(vec![list(vec![id("a"), list(vec![id("b")])])])
+        tuple(vec![list(vec![lean_text("a"), list(vec![lean_text("b")])])])
     );
     assert_eq!(
         airlang_syntax::parse_with::<Repr, _>("same<(, 1 2)>", &schemas).unwrap(),
@@ -402,7 +414,7 @@ fn schema_edges() {
     assert_eq!(airlang_syntax::parse_with::<Repr, _>("raw'x'", &schemas).unwrap(), text("x"));
     assert_eq!(airlang_syntax::parse_with::<Repr, _>("raw<'x'>", &schemas).unwrap(), text("x"));
     airlang_syntax::parse_with::<Repr, _>("raw(a)", &schemas).unwrap_err();
-    airlang_syntax::parse_with::<Repr, _>("id<>", &schemas).unwrap_err();
+    airlang_syntax::parse_with::<Repr, _>("_<>", &schemas).unwrap_err();
 }
 
 #[test]
@@ -427,7 +439,7 @@ fn display_and_types() {
     assert_eq!(parse("[]").get_type(), ReprType::List);
     assert_eq!(parse("()").get_type(), ReprType::Tuple);
     assert_eq!(parse("'a'").get_type(), ReprType::Text);
-    assert_eq!(parse("a").get_type(), ReprType::Id);
+    assert_eq!(parse("a").get_type(), ReprType::LeanText);
     assert!(parse(".").is_unit());
 }
 

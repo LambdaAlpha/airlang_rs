@@ -75,8 +75,8 @@ impl<T: 'static, E: 'static> SchemaSet<T, E> {
 
     /// Register a first-character schema.
     ///
-    /// The first character must be printable ASCII, must not be a delimiter,
-    /// and must not be an ASCII letter.
+    /// The first character must be a graphic character, must not be a
+    /// delimiter, and must not be an ASCII letter.
     pub fn first<F>(&mut self, first: char, f: F) -> &mut Self
     where F: Fn(&str) -> Result<T, E> + 'static {
         assert!(valid_first(first), "invalid first-character schema `{first}`");
@@ -91,7 +91,7 @@ impl<T: ParseRepr> Default for SchemaSet<T> {
         schemas.schema("bit", builtin_bit::<T>);
         schemas.schema("integer", builtin_integer::<T>);
         schemas.schema("decimal", builtin_decimal::<T>);
-        schemas.schema("id", builtin_id::<T>);
+        schemas.schema("_", builtin_lean_text::<T>);
         for first in '0' ..= '9' {
             schemas.first(first, builtin_number::<T>);
         }
@@ -154,13 +154,13 @@ pub fn builtin_decimal<T: ParseRepr>(value: T) -> Result<T, SchemaError> {
     Ok(T::from(decimal))
 }
 
-/// Built-in id schema.
-pub fn builtin_id<T: ParseRepr>(value: T) -> Result<T, SchemaError> {
+/// Built-in schema for the `_` lean text prefix.
+pub fn builtin_lean_text<T: ParseRepr>(value: T) -> Result<T, SchemaError> {
     let text = text_parameter(&value)?;
     if !text.chars().all(is_graphic) {
-        return Err(SchemaError::new("an id must be printable ASCII"));
+        return Err(SchemaError::new("a lean text must consist of printable ASCII characters"));
     }
-    Ok(T::from(Text::id(text.to_owned())))
+    Ok(T::from(Text::lean(text.to_owned())))
 }
 
 fn text_parameter<T: ParseRepr>(value: &T) -> Result<&str, SchemaError> {

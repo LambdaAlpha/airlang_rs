@@ -38,7 +38,7 @@
 
 ## 3. Values
 
-### 3.1 Text and Id
+### 3.1 Text
 
 Text is an arbitrary Unicode string.
 
@@ -70,9 +70,9 @@ Examples:
 ➔ ()[]{}<>\|/'"`^*+=-~_.,:;!?@#$%&🜁'" \t\r\n
 ```
 
-An id is a printable ASCII (`0x20`–`0x7E`) string. An id is plain if it is nonempty and contains no delimiter.
+A **lean text** is a text whose characters are all printable ASCII (`0x20`–`0x7E`). A **plain text** is a nonempty lean text containing no delimiter.
 
-The id schema is `id`; its parameter is text.
+A plain text can be written literally as a word. A lean text can be written explicitly as `_'...'`; the quoted part uses the text syntax and must be printable ASCII.
 
 ```text
 a
@@ -93,13 +93,13 @@ a-b
 a.b.c
 ➔ a.b.c
 
-id'[0, 1, 2]'
+_'[0, 1, 2]'
 ➔ [0, 1, 2]
 
-id'"a"'^'a'^#3f#27#22#29#20#28''
+_'"a"'^'a'^#3f#27#22#29#20#28''
 ➔ "a"'a'?'") (
 
-id'abcdefghijklmnopqrstuvwxyz'_
+_'abcdefghijklmnopqrstuvwxyz'_
 '()[]{}<>\|/'^_
 '"`^*+=-~_.,:;!?@#$%&'_!this is a comment
 ' 0123456789'_
@@ -192,9 +192,9 @@ A map is an ordered map of arbitrary length. Keys are arbitrary Unicode strings,
 
 A map is written as `{...}`. Entries are separated by `,`; a trailing comma is optional.
 
-An entry is `key: value`; the key is written as a plain id or a text form, and the value is an unbounded form.
+An entry is `key: value`; the key is written as a plain text literal or a text form, and the value is an unbounded form.
 
-A key-value pair is written as `key: value`; the key is written as a plain id or a text form, and the value is an unbounded form.
+A key-value pair is written as `key: value`; the key is written as a plain text literal or a text form, and the value is an unbounded form.
 
 Syntactic sugar:
 
@@ -224,7 +224,7 @@ A tree value is written as a sequence of an odd number of forms `a1 a2 ... an` s
 
 The sequence is parsed into a tree by right association. Semicolons adjust the association order: `a1 a2 ... ai; aj ... an` associates like `<a1 a2 ... ai> aj ... an`. A trailing semicolon is optional.
 
-A plain id can be written literally in an unbounded form if its first character is not a digit and it is not `.`, `true`, `false`, or `_`.
+A plain text can be written literally in an unbounded form if its first character is not a digit and it is not `.`, `true`, `false`, or `_`.
 
 Examples:
 
@@ -294,9 +294,9 @@ A `(`, `[`, or `{` immediately followed by `,` starts a compact container. Its e
 - `[, ...]`: list; each element is a value, written as a bounded form.
 - `{, ...}`: map; each entry is `key value`; the key is a text form and the value is a bounded form.
 
-A map key in a compact map can be written literally if it is a plain id.
+A map key in a compact map can be written literally if it is a plain text.
 
-A value position is a tuple/list element position or a map value position. A plain id in a value position can be written literally if its first character is not a digit and it is not `.`, `true`, or `false`.
+A value position is a tuple/list element position or a map value position. A plain text in a value position can be written literally if its first character is not a digit and it is not `.`, `true`, or `false`.
 
 Examples:
 

@@ -36,8 +36,8 @@ impl Repr {
         Repr::Text(Text::new(value))
     }
 
-    pub fn id(value: impl Into<String>) -> Self {
-        Repr::Text(Text::id(value))
+    pub fn lean_text(value: impl Into<String>) -> Self {
+        Repr::Text(Text::lean(value))
     }
 
     pub fn list(items: Vec<Repr>) -> Self {
@@ -156,8 +156,8 @@ impl FmtRepr for Repr {
             Repr::Int(_) => ReprType::Int,
             Repr::Decimal(_) => ReprType::Decimal,
             Repr::Text(value) => {
-                if value.is_id() {
-                    ReprType::Id
+                if value.is_lean() {
+                    ReprType::LeanText
                 } else {
                     ReprType::Text
                 }

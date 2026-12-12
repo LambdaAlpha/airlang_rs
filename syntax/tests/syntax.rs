@@ -51,8 +51,8 @@ fn schema_text(value: Repr) -> Result<String, SchemaError> {
     value.as_text().map(str::to_owned).ok_or_else(|| SchemaError::new("expected text"))
 }
 
-fn id(value: &str) -> Repr {
-    Repr::id(value)
+fn lean_text(value: &str) -> Repr {
+    Repr::lean_text(value)
 }
 
 fn list(items: Vec<Repr>) -> Repr {
@@ -87,10 +87,10 @@ fn roundtrip(repr: &Repr) {
     let options = [
         FmtOptions::default(),
         FmtOptions { normalized: true, ..Default::default() },
-        FmtOptions { id_mode: true, ..Default::default() },
+        FmtOptions { compact: true, ..Default::default() },
         FmtOptions { pretty: true, ..Default::default() },
         FmtOptions { normalized: true, pretty: true, ..Default::default() },
-        FmtOptions { id_mode: true, pretty: true, ..Default::default() },
+        FmtOptions { compact: true, pretty: true, ..Default::default() },
     ];
     for option in options {
         let formatted = fmt(repr, option);
@@ -150,12 +150,12 @@ fn parse_decimals() {
 #[test]
 fn parse_texts() {
     assert_eq!(parse("'abc'"), text("abc"));
-    assert_eq!(parse("\"abc\""), id("\"abc\""));
+    assert_eq!(parse("\"abc\""), lean_text("\"abc\""));
     assert_eq!(parse("'\"abc\"'"), text("\"abc\""));
-    assert_eq!(parse("id'abc'"), id("abc"));
-    assert_eq!(parse("id<'abc'>"), id("abc"));
-    assert_eq!(parse("id'[x]'"), id("[x]"));
-    assert_ne!(parse("'abc'"), id("abc"));
+    assert_eq!(parse("_'abc'"), lean_text("abc"));
+    assert_eq!(parse("_<'abc'>"), lean_text("abc"));
+    assert_eq!(parse("_'[x]'"), lean_text("[x]"));
+    assert_ne!(parse("'abc'"), lean_text("abc"));
     assert_eq!(parse("''#20''"), text(" "));
     assert_eq!(parse("''#3f''"), text("?"));
     assert_eq!(parse("''#61#62''"), text("ab"));
@@ -169,10 +169,10 @@ fn parse_texts() {
     assert_eq!(parse("'>'"), text(">"));
     assert_eq!(parse("'!<some>'"), text("!<some>"));
     assert_eq!(parse("'a^b'"), text("a^b"));
-    assert_eq!(parse("bit\"01\""), id("bit\"01\""));
-    assert_eq!(parse("\"\""), id("\"\""));
-    assert_eq!(parse("a\"b"), id("a\"b"));
-    parse_err("id'中文'");
+    assert_eq!(parse("bit\"01\""), lean_text("bit\"01\""));
+    assert_eq!(parse("\"\""), lean_text("\"\""));
+    assert_eq!(parse("a\"b"), lean_text("a\"b"));
+    parse_err("_'中文'");
     parse_err("'a\nb'");
     parse_err("'unterminated");
 }
@@ -242,7 +242,7 @@ fn parse_text_comments() {
     assert_eq!(parse("'a'#20!comment\n'b'"), text("a b"));
     assert_eq!(parse("'a'^_#20!comment\n''#21''"), text("a' !"));
     assert_eq!(format!("{}", parse("'a'!comment\n'b'")), "'ab'");
-    assert_eq!(parse("!\"comment\""), id("!\"comment\""));
+    assert_eq!(parse("!\"comment\""), lean_text("!\"comment\""));
     let error = "'a'!comment".parse::<Repr>().unwrap_err();
     assert_eq!(error.offset(), "'a'!comment".len());
     assert_eq!((error.line(), error.column()), (1, 12));
@@ -267,12 +267,15 @@ fn parse_text_comments() {
 fn parse_lists_and_tuples() {
     assert_eq!(parse("[]"), list(vec![]));
     assert_eq!(parse("()"), tuple(vec![]));
-    assert_eq!(parse("[a, b]"), list(vec![id("a"), id("b")]));
-    assert_eq!(parse("(a, b)"), tuple(vec![id("a"), id("b")]));
-    assert_eq!(parse("(a)"), tuple(vec![id("a")]));
-    assert_eq!(parse("(a,)"), tuple(vec![id("a")]));
-    assert_eq!(parse("[a b c]"), list(vec![tree3(id("a"), id("b"), id("c"))]));
-    assert_eq!(parse("(a b c)"), tuple(vec![tree3(id("a"), id("b"), id("c"))]));
+    assert_eq!(parse("[a, b]"), list(vec![lean_text("a"), lean_text("b")]));
+    assert_eq!(parse("(a, b)"), tuple(vec![lean_text("a"), lean_text("b")]));
+    assert_eq!(parse("(a)"), tuple(vec![lean_text("a")]));
+    assert_eq!(parse("(a,)"), tuple(vec![lean_text("a")]));
+    assert_eq!(parse("[a b c]"), list(vec![tree3(lean_text("a"), lean_text("b"), lean_text("c"))]));
+    assert_eq!(
+        parse("(a b c)"),
+        tuple(vec![tree3(lean_text("a"), lean_text("b"), lean_text("c"))])
+    );
     assert_ne!(parse("(a)"), parse("[a]"));
     parse_err("[a b]");
     parse_err("[a");
@@ -284,22 +287,25 @@ fn parse_maps() {
     assert_eq!(parse("{a : 1}"), map(vec![("a", int("1", 10))]));
     assert_eq!(parse("{a: 1}"), map(vec![("a", int("1", 10))]));
     assert_eq!(parse("{'a': 1}"), map(vec![("a", int("1", 10))]));
-    assert_eq!(parse("{a: b}"), map(vec![("a", id("b"))]));
-    assert_eq!(parse("{'a': b}"), map(vec![("a", id("b"))]));
-    assert_eq!(parse("{a: ![] b}"), map(vec![("a", id("b"))]));
-    assert_eq!(parse("{a ![]: b}"), map(vec![("a", id("b"))]));
-    assert_eq!(parse("{'a:b': c}"), map(vec![("a:b", id("c"))]));
-    assert_eq!(parse("{'a'|\n'b': c}"), map(vec![("a\nb", id("c"))]));
+    assert_eq!(parse("{a: b}"), map(vec![("a", lean_text("b"))]));
+    assert_eq!(parse("{'a': b}"), map(vec![("a", lean_text("b"))]));
+    assert_eq!(parse("{a: ![] b}"), map(vec![("a", lean_text("b"))]));
+    assert_eq!(parse("{a ![]: b}"), map(vec![("a", lean_text("b"))]));
+    assert_eq!(parse("{'a:b': c}"), map(vec![("a:b", lean_text("c"))]));
+    assert_eq!(parse("{'a'|\n'b': c}"), map(vec![("a\nb", lean_text("c"))]));
     assert_eq!(parse("{a : 1, b : 2}"), map(vec![("a", int("1", 10)), ("b", int("2", 10))]));
     assert_eq!(parse("{a : 1, b : 2,}"), map(vec![("a", int("1", 10)), ("b", int("2", 10))]));
-    assert_eq!(parse("{a, b : c}"), map(vec![("a", Repr::Bit(Bit::new())), ("b", id("c"))]));
+    assert_eq!(parse("{a, b : c}"), map(vec![("a", Repr::Bit(Bit::new())), ("b", lean_text("c"))]));
     assert_eq!(
         parse("{a, b}"),
         map(vec![("a", Repr::Bit(Bit::new())), ("b", Repr::Bit(Bit::new()))])
     );
     assert_eq!(parse("{a : 1, b}"), map(vec![("a", int("1", 10)), ("b", Repr::Bit(Bit::new()))]));
-    assert_eq!(parse("{a: b, c: d}"), map(vec![("a", id("b")), ("c", id("d"))]));
-    assert_eq!(parse("{a: [b: c]}"), map(vec![("a", list(vec![Repr::key_value("b", id("c"))]))]));
+    assert_eq!(parse("{a: b, c: d}"), map(vec![("a", lean_text("b")), ("c", lean_text("d"))]));
+    assert_eq!(
+        parse("{a: [b: c]}"),
+        map(vec![("a", list(vec![Repr::key_value("b", lean_text("c"))]))])
+    );
     assert_eq!(parse("{'中文' : 1}"), map(vec![("中文", int("1", 10))]));
     assert_eq!(parse("{true : 1}"), map(vec![("true", int("1", 10))]));
     assert_eq!(parse("{123 : 1}"), map(vec![("123", int("1", 10))]));
@@ -313,31 +319,35 @@ fn parse_maps() {
     parse_err("{a ![]:b}");
     parse_err("{a: b,c: d}");
     parse_err("{a: b c: d}");
-    assert_eq!(parse("{a: b : c}"), map(vec![("a", Repr::key_value("b", id("c")))]));
+    assert_eq!(parse("{a: b : c}"), map(vec![("a", Repr::key_value("b", lean_text("c")))]));
     parse_err("{a: b c:(d) e}");
 }
 
 #[test]
 fn parse_trees() {
-    assert_eq!(parse("a b c"), tree3(id("a"), id("b"), id("c")));
-    assert_eq!(parse("_ a b"), tree(None, id("a"), Some(leaf(id("b")))));
-    assert_eq!(parse("a b _"), tree(Some(leaf(id("a"))), id("b"), None));
+    assert_eq!(parse("a b c"), tree3(lean_text("a"), lean_text("b"), lean_text("c")));
+    assert_eq!(parse("_ a b"), tree(None, lean_text("a"), Some(leaf(lean_text("b")))));
+    assert_eq!(parse("a b _"), tree(Some(leaf(lean_text("a"))), lean_text("b"), None));
     assert_eq!(
         parse("a b c d e"),
         tree(
-            Some(leaf(id("a"))),
-            id("b"),
+            Some(leaf(lean_text("a"))),
+            lean_text("b"),
             Some(Box::new(Tree::new(
-                Some(Box::new(Tree::leaf(id("c")))),
-                id("d"),
-                Some(Box::new(Tree::leaf(id("e")))),
+                Some(Box::new(Tree::leaf(lean_text("c")))),
+                lean_text("d"),
+                Some(Box::new(Tree::leaf(lean_text("e")))),
             ))),
         )
     );
     assert_eq!(parse("<a> d e"), parse("a d e"));
     assert_eq!(
         parse("_ <a b c> d"),
-        tree(None, tree3(id("a"), id("b"), id("c")), Some(leaf(id("d"))))
+        tree(
+            None,
+            tree3(lean_text("a"), lean_text("b"), lean_text("c")),
+            Some(leaf(lean_text("d")))
+        )
     );
     assert_eq!(parse("<a b c> d e"), parse("<a b c> d e"));
     parse_err("_");
@@ -350,31 +360,37 @@ fn parse_trees() {
 
 #[test]
 fn parse_container_merge() {
-    assert_eq!(parse("[a][b]"), list(vec![id("a"), list(vec![id("b")])]));
-    assert_eq!(parse("(a)(b)"), tuple(vec![id("a"), tuple(vec![id("b")])]));
-    assert_eq!(parse("{a}[b]"), map(vec![("a", Repr::Bit(Bit::new())), ("", list(vec![id("b")]))]));
-    assert_eq!(parse("[a][b][c]"), list(vec![id("a"), list(vec![id("b"), list(vec![id("c")])])]));
-    assert_eq!(parse("[a][, b]"), list(vec![id("a"), list(vec![id("b")])]));
+    assert_eq!(parse("[a][b]"), list(vec![lean_text("a"), list(vec![lean_text("b")])]));
+    assert_eq!(parse("(a)(b)"), tuple(vec![lean_text("a"), tuple(vec![lean_text("b")])]));
+    assert_eq!(
+        parse("{a}[b]"),
+        map(vec![("a", Repr::Bit(Bit::new())), ("", list(vec![lean_text("b")]))])
+    );
+    assert_eq!(
+        parse("[a][b][c]"),
+        list(vec![lean_text("a"), list(vec![lean_text("b"), list(vec![lean_text("c")])])])
+    );
+    assert_eq!(parse("[a][, b]"), list(vec![lean_text("a"), list(vec![lean_text("b")])]));
 }
 
 #[test]
 fn parse_comments() {
-    assert_eq!(parse("![] a"), id("a"));
-    assert_eq!(parse("!<a b c> d"), id("d"));
-    assert_eq!(parse("!() a"), id("a"));
+    assert_eq!(parse("![] a"), lean_text("a"));
+    assert_eq!(parse("!<a b c> d"), lean_text("d"));
+    assert_eq!(parse("!() a"), lean_text("a"));
     parse_err("!\"comment\" a");
-    assert_eq!(parse("!'' a"), id("a"));
+    assert_eq!(parse("!'' a"), lean_text("a"));
     assert_eq!(parse("a ![] b c"), parse("a b c"));
-    assert_eq!(parse("!"), id("!"));
-    assert_eq!(parse("!a"), id("!a"));
+    assert_eq!(parse("!"), lean_text("!"));
+    assert_eq!(parse("!a"), lean_text("!a"));
     parse_err("!<a b> d");
     parse_err("!<> d");
 }
 
 #[test]
 fn parse_groups_and_prefixes() {
-    assert_eq!(parse("<a>"), id("a"));
-    assert_eq!(parse("<a b c>"), tree3(id("a"), id("b"), id("c")));
+    assert_eq!(parse("<a>"), lean_text("a"));
+    assert_eq!(parse("<a b c>"), tree3(lean_text("a"), lean_text("b"), lean_text("c")));
     parse_err("<>");
     parse_err("<a b>");
     parse_err("f<a>");
@@ -387,9 +403,12 @@ fn parse_no_comma_forms() {
     assert_eq!(parse("[,]"), list(vec![]));
     assert_eq!(parse("{,}"), map(vec![]));
     assert_eq!(parse("(, 1 2 3)"), tuple(vec![int("1", 10), int("2", 10), int("3", 10)]));
-    assert_eq!(parse("[, a b c]"), list(vec![id("a"), id("b"), id("c")]));
+    assert_eq!(parse("[, a b c]"), list(vec![lean_text("a"), lean_text("b"), lean_text("c")]));
     assert_eq!(parse("{, a 1 b 2}"), map(vec![("a", int("1", 10)), ("b", int("2", 10))]));
-    assert_eq!(parse("{, a <b c d>}"), map(vec![("a", tree3(id("b"), id("c"), id("d")))]));
+    assert_eq!(
+        parse("{, a <b c d>}"),
+        map(vec![("a", tree3(lean_text("b"), lean_text("c"), lean_text("d")))])
+    );
     assert_eq!(parse("(, ![] 1 2)"), tuple(vec![int("1", 10), int("2", 10)]));
     parse_err("(,1 2 3)");
     parse_err("(, ![]1 2)");
@@ -397,7 +416,7 @@ fn parse_no_comma_forms() {
     parse_err("{, a}");
     parse_err("{, a, 1}");
     parse_err("_()");
-    assert_eq!(parse("#"), id("#"));
+    assert_eq!(parse("#"), lean_text("#"));
     parse_err("#(1 2 3)");
     assert_eq!(format!("{}", parse("(, 1 2 3)")), "(1, 2, 3)");
     assert_eq!(format!("{}", parse("[, a b]")), "[a, b]");
@@ -405,10 +424,10 @@ fn parse_no_comma_forms() {
 
 #[test]
 fn bare_word_contexts() {
-    assert_eq!(parse("a-b"), id("a-b"));
-    assert_eq!(parse("a?"), id("a?"));
-    assert_eq!(parse("!"), id("!"));
-    assert_eq!(parse("?"), id("?"));
+    assert_eq!(parse("a-b"), lean_text("a-b"));
+    assert_eq!(parse("a?"), lean_text("a?"));
+    assert_eq!(parse("!"), lean_text("!"));
+    assert_eq!(parse("?"), lean_text("?"));
     parse_err("a:b");
     parse_err(":");
     parse_err(":a");
@@ -422,7 +441,7 @@ fn bare_word_contexts() {
     assert_eq!(
         parse("(, _ . true false)"),
         tuple(vec![
-            id("_"),
+            lean_text("_"),
             Repr::Bit(Bit::new()),
             Repr::Bit(Bit::from_bool(true)),
             Repr::Bit(Bit::from_bool(false)),
@@ -430,11 +449,11 @@ fn bare_word_contexts() {
     );
     parse_err("(, :)");
     parse_err("(, a:b 1)");
-    assert_eq!(parse("[, _]"), list(vec![id("_")]));
+    assert_eq!(parse("[, _]"), list(vec![lean_text("_")]));
     parse_err("(, 123abc)");
 
     assert_eq!(parse("{, _ 1}"), map(vec![("_", int("1", 10))]));
-    assert_eq!(parse("{, a _}"), map(vec![("a", id("_"))]));
+    assert_eq!(parse("{, a _}"), map(vec![("a", lean_text("_"))]));
     assert_eq!(parse("{, true 1}"), map(vec![("true", int("1", 10))]));
     assert_eq!(parse("{, . 1}"), map(vec![(".", int("1", 10))]));
     assert_eq!(parse("{, 123 1}"), map(vec![("123", int("1", 10))]));
@@ -447,20 +466,26 @@ fn bare_word_contexts() {
 fn parse_schemas() {
     let mut schemas = SchemaSet::<Repr>::default();
     schemas.schema("twice", |value: Repr| Ok(Repr::list(vec![value.clone(), value])));
-    schemas.schema("up", |value: Repr| Ok(Repr::id(schema_text(value)?.to_uppercase())));
+    schemas.schema("up", |value: Repr| Ok(Repr::lean_text(schema_text(value)?.to_uppercase())));
     schemas.schema("fail", |_value: Repr| Err(SchemaError::new("value failed")));
     schemas.schema("fail_text", |_value: Repr| Err(SchemaError::new("text failed")));
 
     assert_eq!(
         airlang_syntax::parse_with::<Repr, _>("twice<[a]>", &schemas).unwrap(),
-        list(vec![list(vec![id("a")]), list(vec![id("a")])])
+        list(vec![list(vec![lean_text("a")]), list(vec![lean_text("a")])])
     );
     assert_eq!(
         airlang_syntax::parse_with::<Repr, _>("twice('a', 'b')", &schemas).unwrap(),
         list(vec![tuple(vec![text("a"), text("b")]), tuple(vec![text("a"), text("b")])])
     );
-    assert_eq!(airlang_syntax::parse_with::<Repr, _>("up'abc'", &schemas).unwrap(), id("ABC"));
-    assert_eq!(airlang_syntax::parse_with::<Repr, _>("up<'abc'>", &schemas).unwrap(), id("ABC"));
+    assert_eq!(
+        airlang_syntax::parse_with::<Repr, _>("up'abc'", &schemas).unwrap(),
+        lean_text("ABC")
+    );
+    assert_eq!(
+        airlang_syntax::parse_with::<Repr, _>("up<'abc'>", &schemas).unwrap(),
+        lean_text("ABC")
+    );
     airlang_syntax::parse_with::<Repr, _>("nope<a>", &schemas).unwrap_err();
 
     let error = airlang_syntax::parse_with::<Repr, _>("fail<a>", &schemas).unwrap_err();
@@ -483,13 +508,13 @@ fn schema_set_defaults() {
 fn schema_set_words() {
     let mut schemas = SchemaSet::<Repr>::default();
     schemas.keyword("nil", |_| Ok(Repr::Bit(Bit::new())));
-    schemas.first('$', |word| Ok(Repr::id(word.to_uppercase())));
+    schemas.first('$', |word| Ok(Repr::lean_text(word.to_uppercase())));
 
     assert_eq!(
         airlang_syntax::parse_with::<Repr, _>("nil", &schemas).unwrap(),
         Repr::Bit(Bit::new())
     );
-    assert_eq!(airlang_syntax::parse_with::<Repr, _>("$x", &schemas).unwrap(), id("$X"));
+    assert_eq!(airlang_syntax::parse_with::<Repr, _>("$x", &schemas).unwrap(), lean_text("$X"));
 }
 
 #[test]
@@ -512,25 +537,25 @@ fn schema_set_from_builtins() {
     assert_eq!(parse("123"), int("123", 10));
     assert_eq!(parse("."), Repr::Bit(Bit::new()));
     assert_eq!(parse("true"), Repr::Bit(Bit::from_bool(true)));
-    assert_eq!(parse("false"), id("false"));
+    assert_eq!(parse("false"), lean_text("false"));
 }
 
 #[test]
 #[should_panic(expected = "invalid first-character schema")]
 fn first_schema_rejects_letter() {
-    SchemaSet::<Repr>::new().first('a', |_| Ok(id("x")));
+    SchemaSet::<Repr>::new().first('a', |_| Ok(lean_text("x")));
 }
 
 #[test]
 #[should_panic(expected = "invalid first-character schema")]
 fn first_schema_rejects_delimiter() {
-    SchemaSet::<Repr>::new().first(' ', |_| Ok(id("x")));
+    SchemaSet::<Repr>::new().first(' ', |_| Ok(lean_text("x")));
 }
 
 #[test]
 #[should_panic(expected = "invalid first-character schema")]
 fn first_schema_rejects_non_ascii() {
-    SchemaSet::<Repr>::new().first('中', |_| Ok(id("x")));
+    SchemaSet::<Repr>::new().first('中', |_| Ok(lean_text("x")));
 }
 
 #[test]
@@ -538,7 +563,7 @@ fn parse_schema_no_comma_forms() {
     let mut schemas = SchemaSet::<Repr>::default();
     schemas.schema("same", |value: Repr| Ok(value));
     schemas.schema("wrap", |value: Repr| Ok(Repr::list(vec![value])));
-    schemas.schema("up", |value: Repr| Ok(Repr::id(schema_text(value)?.to_uppercase())));
+    schemas.schema("up", |value: Repr| Ok(Repr::lean_text(schema_text(value)?.to_uppercase())));
     let parse_ext = |src: &str| {
         airlang_syntax::parse_with::<Repr, _>(src, &schemas)
             .unwrap_or_else(|e| panic!("parse `{src}` failed: {e}"))
@@ -551,32 +576,38 @@ fn parse_schema_no_comma_forms() {
 
     assert_eq!(parse_ext("same(, 1 2 3)"), parse_ext("same<(, 1 2 3)>"));
     assert_eq!(parse_ext("same(, 1 2 3)"), tuple(vec![int("1", 10), int("2", 10), int("3", 10)]));
-    assert_eq!(parse_ext("same[, a b]"), list(vec![id("a"), id("b")]));
+    assert_eq!(parse_ext("same[, a b]"), list(vec![lean_text("a"), lean_text("b")]));
     assert_eq!(parse_ext("same{, a 1}"), map(vec![("a", int("1", 10))]));
     assert_eq!(parse_ext("same(,)"), tuple(vec![]));
-    assert_eq!(parse_ext("same(, _)"), tuple(vec![id("_")]));
-    assert_eq!(parse_ext("same{, a _}"), map(vec![("a", id("_"))]));
-    assert_eq!(parse_ext("same_"), id("same_"));
-    assert_eq!(parse_ext("wrap(, a b)"), list(vec![tuple(vec![id("a"), id("b")])]));
-    assert_eq!(parse_ext("same(, a same(, b))"), tuple(vec![id("a"), tuple(vec![id("b")])]));
-    assert_eq!(parse_ext("same(, ![] a)"), tuple(vec![id("a")]));
+    assert_eq!(parse_ext("same(, _)"), tuple(vec![lean_text("_")]));
+    assert_eq!(parse_ext("same{, a _}"), map(vec![("a", lean_text("_"))]));
+    assert_eq!(parse_ext("same_"), lean_text("same_"));
+    assert_eq!(parse_ext("wrap(, a b)"), list(vec![tuple(vec![lean_text("a"), lean_text("b")])]));
+    assert_eq!(
+        parse_ext("same(, a same(, b))"),
+        tuple(vec![lean_text("a"), tuple(vec![lean_text("b")])])
+    );
+    assert_eq!(parse_ext("same(, ![] a)"), tuple(vec![lean_text("a")]));
 
     parse_ext_err("same(,1 2 3)");
     parse_ext_err("same(, ![]1 2)");
     parse_ext_err("same(, 1, 2)");
     parse_ext_err("same(, 1; 2 3)");
-    assert_eq!(parse_ext("same(, a)[b]"), tuple(vec![id("a"), list(vec![id("b")])]));
-    assert_eq!(parse_ext("same(, a)'b'"), tuple(vec![id("a"), text("b")]));
+    assert_eq!(parse_ext("same(, a)[b]"), tuple(vec![lean_text("a"), list(vec![lean_text("b")])]));
+    assert_eq!(parse_ext("same(, a)'b'"), tuple(vec![lean_text("a"), text("b")]));
     assert_eq!(
         parse_ext("same(, a)<b c d>"),
-        tuple(vec![id("a"), tree3(id("b"), id("c"), id("d"))])
+        tuple(vec![lean_text("a"), tree3(lean_text("b"), lean_text("c"), lean_text("d"))])
     );
-    assert_eq!(parse_ext("same(, a)same(, b)"), tuple(vec![id("a"), tuple(vec![id("b")])]));
-    assert_eq!(parse_ext("(, a)[b]"), tuple(vec![id("a"), list(vec![id("b")])]));
+    assert_eq!(
+        parse_ext("same(, a)same(, b)"),
+        tuple(vec![lean_text("a"), tuple(vec![lean_text("b")])])
+    );
+    assert_eq!(parse_ext("(, a)[b]"), tuple(vec![lean_text("a"), list(vec![lean_text("b")])]));
 
     parse_ext_err("same_(1 2 3)");
     parse_ext_err("same_'x'");
-    parse_ext_err("id(, 1 2)");
+    parse_ext_err("_(, 1 2)");
     parse_ext_err("up(, 1 2)");
     parse_ext_err("nope(, 1 2)");
 }
@@ -601,7 +632,7 @@ fn formatting_roundtrip() {
         parse("'a'^|\n'b'"),
         parse("'a'^/\r\n'b'"),
         parse("'a'^#20''"),
-        parse("id'[x]'"),
+        parse("_'[x]'"),
         parse("[]"),
         parse("[a, b]"),
         parse("[a b c]"),
@@ -635,16 +666,16 @@ fn formatting_roundtrip() {
 
 #[test]
 fn formatting_modes() {
-    let value = parse("(bit'01', id'x', {a : 1})");
+    let value = parse("(bit'01', _'x', {a : 1})");
     let ordinary = fmt(&value, FmtOptions::default());
     let normalized = fmt(&value, FmtOptions { normalized: true, ..Default::default() });
-    let id = fmt(&value, FmtOptions { id_mode: true, ..Default::default() });
+    let compact = fmt(&value, FmtOptions { compact: true, ..Default::default() });
     assert!(!normalized.contains('\n'));
-    assert!(!id.contains('\n'));
+    assert!(!compact.contains('\n'));
     assert!(ordinary.contains("bit'01'"));
     assert!(normalized.contains("bit<'B01'>"));
-    assert!(normalized.contains("id<'x'>"));
-    assert!(id.contains("bit<'B01'>"));
+    assert!(normalized.contains("_'x'"));
+    assert!(compact.contains("bit<'B01'>"));
 
     let map = parse("{a, b : c}");
     assert_eq!(fmt(&map, FmtOptions::default()), "{a, b : c}");
