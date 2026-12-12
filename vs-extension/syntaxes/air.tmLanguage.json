@@ -1,0 +1,89 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Air",
+  "scopeName": "source.air",
+  "fileTypes": [
+    "air"
+  ],
+  "patterns": [
+    {
+      "include": "#text"
+    },
+    {
+      "include": "#punctuationBracket"
+    },
+    {
+      "include": "#punctuationComma"
+    },
+    {
+      "include": "#punctuationSemicolon"
+    },
+    {
+      "include": "#punctuationColon"
+    },
+    {
+      "include": "#underscoreStandalone"
+    },
+    {
+      "include": "#schemaPrefix"
+    },
+    {
+      "include": "#schemaKeyword"
+    },
+    {
+      "include": "#schemaFirst"
+    },
+    {
+      "include": "#word"
+    }
+  ],
+  "repository": {
+    "text": {
+      "match": "('(?:[^'\\r\\n])*'(?:[#_|/^][^'!\\r\\n]*)*)",
+      "captures": {
+        "1": {
+          "name": "string.quoted.single.air"
+        }
+      }
+    },
+    "punctuationBracket": {
+      "match": "[()\\[\\]{}<>]",
+      "name": "punctuation.bracket.air"
+    },
+    "punctuationComma": {
+      "match": ",",
+      "name": "punctuation.separator.comma.air"
+    },
+    "punctuationSemicolon": {
+      "match": ";",
+      "name": "punctuation.separator.semicolon.air"
+    },
+    "punctuationColon": {
+      "match": ":",
+      "name": "punctuation.separator.colon.air"
+    },
+    "underscoreStandalone": {
+      "match": "_(?!(?:(?![,;:'()\\[\\]{}<>])[!-~]))",
+      "name": "punctuation.separator.underscore.air"
+    },
+    "schemaPrefix": {
+      "match": "((?:(?![,;:'()\\[\\]{}<>])[!-~])+)(?=['(\\[{<])",
+      "captures": {
+        "1": {
+          "name": "keyword.other.air"
+        }
+      }
+    },
+    "schemaKeyword": {
+      "match": "(?:true|false|\\.)(?!(?:(?![,;:'()\\[\\]{}<>])[!-~]))",
+      "name": "keyword.other.air"
+    },
+    "schemaFirst": {
+      "match": "[0-9](?:(?![,;:'()\\[\\]{}<>])[!-~])*",
+      "name": "constant.numeric.air"
+    },
+    "word": {
+      "match": "(?:(?![,;:'()\\[\\]{}<>])[!-~])+"
+    }
+  }
+}

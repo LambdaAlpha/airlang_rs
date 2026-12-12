@@ -1,0 +1,70 @@
+{
+  "editor.tokenColorCustomizations": {
+    "[*Light*][*light*][*LIGHT*]": {
+      "textMateRules": [
+        {
+          "scope": "keyword.other.air",
+          "settings": {
+            "foreground": "#0550ae",
+            "fontStyle": "bold"
+          }
+        },
+        {
+          "scope": "constant.numeric.air",
+          "settings": {
+            "foreground": "#6f42c1"
+          }
+        },
+        {
+          "scope": "string.quoted.single.air",
+          "settings": {
+            "foreground": "#0a7d3e"
+          }
+        },
+        {
+          "scope": [
+            "punctuation.separator.comma.air",
+            "punctuation.separator.semicolon.air",
+            "punctuation.separator.colon.air",
+            "punctuation.separator.underscore.air"
+          ],
+          "settings": {
+            "foreground": "#6e7781"
+          }
+        }
+      ]
+    },
+    "textMateRules": [
+      {
+        "scope": "keyword.other.air",
+        "settings": {
+          "foreground": "#4fc1ff",
+          "fontStyle": "bold"
+        }
+      },
+      {
+        "scope": "constant.numeric.air",
+        "settings": {
+          "foreground": "#b5cea8"
+        }
+      },
+      {
+        "scope": "string.quoted.single.air",
+        "settings": {
+          "foreground": "#ce9178"
+        }
+      },
+      {
+        "scope": [
+          "punctuation.separator.comma.air",
+          "punctuation.separator.semicolon.air",
+          "punctuation.separator.colon.air",
+          "punctuation.separator.underscore.air"
+        ],
+        "settings": {
+          "foreground": "#8b949e"
+        }
+      }
+    ]
+  }
+}

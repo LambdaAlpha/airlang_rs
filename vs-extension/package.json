@@ -1,0 +1,84 @@
+{
+  "name": "airlang",
+  "displayName": "Air Language",
+  "description": "Syntax highlighting for the Air programming language",
+  "version": "0.1.0",
+  "publisher": "LambdaAlpha",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LambdaAlpha/airlang_rs"
+  },
+  "engines": {
+    "vscode": "^1.59.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "air",
+    "airlang"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "air",
+        "aliases": [
+          "Air",
+          "air"
+        ],
+        "extensions": [
+          ".air"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "air",
+        "scopeName": "source.air",
+        "path": "./syntaxes/air.tmLanguage.json"
+      }
+    ],
+    "configurationDefaults": {
+      "[air]": {
+        "editor.language.brackets": [
+          [
+            "(",
+            ")"
+          ],
+          [
+            "[",
+            "]"
+          ],
+          [
+            "{",
+            "}"
+          ],
+          [
+            "<",
+            ">"
+          ]
+        ],
+        "editor.language.colorizedBracketPairs": [
+          [
+            "(",
+            ")"
+          ],
+          [
+            "[",
+            "]"
+          ],
+          [
+            "{",
+            "}"
+          ],
+          [
+            "<",
+            ">"
+          ]
+        ]
+      }
+    }
+  }
+}
