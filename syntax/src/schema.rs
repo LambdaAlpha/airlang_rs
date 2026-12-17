@@ -7,7 +7,6 @@ use crate::lexicon::is_delimiter;
 use crate::lexicon::is_graphic;
 use crate::parser::ParseRepr;
 use crate::type_::Bit;
-use crate::type_::Text;
 
 pub(crate) mod number;
 
@@ -91,7 +90,6 @@ impl<T: ParseRepr> Default for SchemaSet<T> {
         schemas.schema("bit", builtin_bit::<T>);
         schemas.schema("integer", builtin_integer::<T>);
         schemas.schema("decimal", builtin_decimal::<T>);
-        schemas.schema("_", builtin_lean_text::<T>);
         for first in '0' ..= '9' {
             schemas.first(first, builtin_number::<T>);
         }
@@ -152,15 +150,6 @@ pub fn builtin_decimal<T: ParseRepr>(value: T) -> Result<T, SchemaError> {
     let decimal = number::parse_decimal_content(text)
         .ok_or_else(|| SchemaError::new("invalid decimal literal"))?;
     Ok(T::from(decimal))
-}
-
-/// Built-in schema for the `_` lean text prefix.
-pub fn builtin_lean_text<T: ParseRepr>(value: T) -> Result<T, SchemaError> {
-    let text = text_parameter(&value)?;
-    if !text.chars().all(is_graphic) {
-        return Err(SchemaError::new("a lean text must consist of printable ASCII characters"));
-    }
-    Ok(T::from(Text::lean(text.to_owned())))
 }
 
 fn text_parameter<T: ParseRepr>(value: &T) -> Result<&str, SchemaError> {

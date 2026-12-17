@@ -6,10 +6,9 @@
 //! let value: Repr = "a b c".parse().unwrap();
 //! assert_eq!(format!("{value}"), "a b c");
 //!
-//! let lean_text: Repr = "a".parse().unwrap();
+//! let word: Repr = "a".parse().unwrap();
 //! let text: Repr = "'a'".parse().unwrap();
-//! assert_ne!(lean_text, text);
-//! assert_eq!(lean_text, "_'a'".parse().unwrap());
+//! assert_eq!(word, text);
 //! ```
 
 pub use self::error::ParseError;

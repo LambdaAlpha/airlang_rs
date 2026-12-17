@@ -12,7 +12,7 @@ fn ext() -> SchemaSet<Repr> {
     schemas.schema("f", |value: Repr| Ok(value));
     schemas.schema("g", |value: Repr| Ok(value));
     schemas.schema("h", |value: Repr| Ok(value));
-    schemas.schema("u", |value: Repr| Ok(Repr::lean_text(schema_text(value)?.to_uppercase())));
+    schemas.schema("u", |value: Repr| Ok(Repr::text(schema_text(value)?.to_uppercase())));
     schemas.schema("count", |payload: Repr| match payload {
         Repr::List(list) => Ok(Repr::Int(Int::from(list.len() as i64))),
         _ => Err(SchemaError::new("expected a list or tuple")),
@@ -29,10 +29,6 @@ fn parse_err(src: &str, schemas: &SchemaSet<Repr>) {
     if let Ok(value) = airlang_syntax::parse_with::<Repr, _>(src, schemas) {
         panic!("`{src}` should not parse, got {value}");
     }
-}
-
-fn lean_text(value: &str) -> Repr {
-    Repr::lean_text(value)
 }
 
 fn text(value: &str) -> Repr {
@@ -87,64 +83,55 @@ fn examples() {
 #[test]
 fn concrete_shapes() {
     let schemas = ext();
-    assert_eq!(parse("f(a)", &schemas), tuple(vec![lean_text("a")]));
-    assert_eq!(parse("f(a)[b]", &schemas), tuple(vec![lean_text("a"), list(vec![lean_text("b")])]));
+    assert_eq!(parse("f(a)", &schemas), tuple(vec![text("a")]));
+    assert_eq!(parse("f(a)[b]", &schemas), tuple(vec![text("a"), list(vec![text("b")])]));
     assert_eq!(
         parse("f(a)<b c d>", &schemas),
-        tuple(vec![lean_text("a"), tree3(lean_text("b"), lean_text("c"), lean_text("d"))])
+        tuple(vec![text("a"), tree3(text("b"), text("c"), text("d"))])
     );
-    assert_eq!(parse("f(a)'b'", &schemas), tuple(vec![lean_text("a"), text("b")]));
-    assert_eq!(parse("f(a)<'b'>", &schemas), tuple(vec![lean_text("a"), text("b")]));
+    assert_eq!(parse("f(a)'b'", &schemas), tuple(vec![text("a"), text("b")]));
+    assert_eq!(parse("f(a)<'b'>", &schemas), tuple(vec![text("a"), text("b")]));
     assert_eq!(
         parse("f(a)[b][c]", &schemas),
-        tuple(vec![lean_text("a"), list(vec![lean_text("b"), list(vec![lean_text("c")])])])
+        tuple(vec![text("a"), list(vec![text("b"), list(vec![text("c")])])])
     );
     assert_eq!(
         parse("f(a)[b]g(c)[d]", &schemas),
         tuple(vec![
-            lean_text("a"),
-            list(vec![lean_text("b"), tuple(vec![lean_text("c"), list(vec![lean_text("d")])])])
+            text("a"),
+            list(vec![text("b"), tuple(vec![text("c"), list(vec![text("d")])])])
         ])
     );
-    assert_eq!(
-        parse("f(a)g(c)", &schemas),
-        tuple(vec![lean_text("a"), tuple(vec![lean_text("c")])])
-    );
+    assert_eq!(parse("f(a)g(c)", &schemas), tuple(vec![text("a"), tuple(vec![text("c")])]));
     assert_eq!(
         parse("f(a)g(c)h(d)", &schemas),
-        tuple(vec![lean_text("a"), tuple(vec![lean_text("c"), tuple(vec![lean_text("d")])])])
+        tuple(vec![text("a"), tuple(vec![text("c"), tuple(vec![text("d")])])])
     );
     assert_eq!(
         parse("f(a)[b]'c'", &schemas),
-        tuple(vec![lean_text("a"), list(vec![lean_text("b"), text("c")])])
+        tuple(vec![text("a"), list(vec![text("b"), text("c")])])
     );
     assert_eq!(
         parse("f(a)[b]<'c'>", &schemas),
-        tuple(vec![lean_text("a"), list(vec![lean_text("b"), text("c")])])
+        tuple(vec![text("a"), list(vec![text("b"), text("c")])])
     );
     assert_eq!(
         parse("f(a)[b]<c d e>", &schemas),
-        tuple(vec![
-            lean_text("a"),
-            list(vec![lean_text("b"), tree3(lean_text("c"), lean_text("d"), lean_text("e"))])
-        ])
+        tuple(vec![text("a"), list(vec![text("b"), tree3(text("c"), text("d"), text("e"))])])
     );
 }
 
 #[test]
 fn host_payload_kinds() {
     let schemas = ext();
-    assert_eq!(
-        parse("f[a]g(c)", &schemas),
-        list(vec![lean_text("a"), tuple(vec![lean_text("c")])])
-    );
+    assert_eq!(parse("f[a]g(c)", &schemas), list(vec![text("a"), tuple(vec![text("c")])]));
     assert_eq!(
         parse("f{a}g(c)", &schemas),
-        map(vec![("a", Repr::Bit(Bit::new())), ("", tuple(vec![lean_text("c")]))])
+        map(vec![("a", Repr::Bit(Bit::new())), ("", tuple(vec![text("c")]))])
     );
     assert_eq!(
         parse("f(a)(b)g(c)", &schemas),
-        tuple(vec![lean_text("a"), tuple(vec![lean_text("b"), tuple(vec![lean_text("c")])])])
+        tuple(vec![text("a"), tuple(vec![text("b"), tuple(vec![text("c")])])])
     );
     assert_eq!(parse("f()'b'", &schemas), tuple(vec![text("b")]));
     assert_eq!(parse("f[]'b'", &schemas), list(vec![text("b")]));
@@ -152,54 +139,34 @@ fn host_payload_kinds() {
     assert_eq!(parse("f()<'b'>", &schemas), tuple(vec![text("b")]));
     assert_eq!(parse("f[]<'b'>", &schemas), list(vec![text("b")]));
     assert_eq!(parse("f{}<'b'>", &schemas), map(vec![("", text("b"))]));
-    assert_eq!(
-        parse("f(a)[, b]", &schemas),
-        tuple(vec![lean_text("a"), list(vec![lean_text("b")])])
-    );
-    assert_eq!(
-        parse("f(a)(, b)", &schemas),
-        tuple(vec![lean_text("a"), tuple(vec![lean_text("b")])])
-    );
-    assert_eq!(
-        parse("f(a){, a 1}", &schemas),
-        tuple(vec![lean_text("a"), map(vec![("a", int(1))])])
-    );
-    assert_eq!(
-        parse("(, a)[b]", &schemas),
-        tuple(vec![lean_text("a"), list(vec![lean_text("b")])])
-    );
-    assert_eq!(
-        parse("f(a)g(, b)", &schemas),
-        tuple(vec![lean_text("a"), tuple(vec![lean_text("b")])])
-    );
+    assert_eq!(parse("f(a)[, b]", &schemas), tuple(vec![text("a"), list(vec![text("b")])]));
+    assert_eq!(parse("f(a)(, b)", &schemas), tuple(vec![text("a"), tuple(vec![text("b")])]));
+    assert_eq!(parse("f(a){, a 1}", &schemas), tuple(vec![text("a"), map(vec![("a", int(1))])]));
+    assert_eq!(parse("(, a)[b]", &schemas), tuple(vec![text("a"), list(vec![text("b")])]));
+    assert_eq!(parse("f(a)g(, b)", &schemas), tuple(vec![text("a"), tuple(vec![text("b")])]));
 }
 
 #[test]
 fn prefix_units() {
     let schemas = ext();
-    assert_eq!(parse("f(a)_'x'", &schemas), tuple(vec![lean_text("a"), lean_text("x")]));
-    assert_eq!(parse("f(a)_<'x'>", &schemas), tuple(vec![lean_text("a"), lean_text("x")]));
-    assert_eq!(parse("f(a)bit'01'", &schemas), tuple(vec![lean_text("a"), bit("01")]));
-    assert_eq!(parse("f(a)bit<'01'>", &schemas), tuple(vec![lean_text("a"), bit("01")]));
-    assert_eq!(parse("f(a)integer'1'", &schemas), tuple(vec![lean_text("a"), int(1)]));
-    assert_eq!(parse("f(a)integer<'1'>", &schemas), tuple(vec![lean_text("a"), int(1)]));
-    assert_eq!(
-        parse("f(a)decimal'1.0'", &schemas),
-        tuple(vec![lean_text("a"), parse("1.0", &schemas)])
-    );
-    assert_eq!(parse("f(a)g'x'", &schemas), tuple(vec![lean_text("a"), text("x")]));
-    assert_eq!(parse("f(a)g<'x'>", &schemas), tuple(vec![lean_text("a"), text("x")]));
-    assert_eq!(parse("f(a)u'x'", &schemas), tuple(vec![lean_text("a"), lean_text("X")]));
-    assert_eq!(parse("f(a)u<'x'>", &schemas), tuple(vec![lean_text("a"), lean_text("X")]));
-    assert_eq!(parse("f(a)g('x')", &schemas), tuple(vec![lean_text("a"), tuple(vec![text("x")])]));
-    assert_eq!(parse("f(a)['x']", &schemas), tuple(vec![lean_text("a"), list(vec![text("x")])]));
+    assert_eq!(parse("f(a)bit'01'", &schemas), tuple(vec![text("a"), bit("01")]));
+    assert_eq!(parse("f(a)bit<'01'>", &schemas), tuple(vec![text("a"), bit("01")]));
+    assert_eq!(parse("f(a)integer'1'", &schemas), tuple(vec![text("a"), int(1)]));
+    assert_eq!(parse("f(a)integer<'1'>", &schemas), tuple(vec![text("a"), int(1)]));
+    assert_eq!(parse("f(a)decimal'1.0'", &schemas), tuple(vec![text("a"), parse("1.0", &schemas)]));
+    assert_eq!(parse("f(a)g'x'", &schemas), tuple(vec![text("a"), text("x")]));
+    assert_eq!(parse("f(a)g<'x'>", &schemas), tuple(vec![text("a"), text("x")]));
+    assert_eq!(parse("f(a)u'x'", &schemas), tuple(vec![text("a"), text("X")]));
+    assert_eq!(parse("f(a)u<'x'>", &schemas), tuple(vec![text("a"), text("X")]));
+    assert_eq!(parse("f(a)g('x')", &schemas), tuple(vec![text("a"), tuple(vec![text("x")])]));
+    assert_eq!(parse("f(a)['x']", &schemas), tuple(vec![text("a"), list(vec![text("x")])]));
     assert_eq!(
         parse("f(a)g[b]'c'", &schemas),
-        tuple(vec![lean_text("a"), list(vec![lean_text("b"), text("c")])])
+        tuple(vec![text("a"), list(vec![text("b"), text("c")])])
     );
     assert_eq!(
         parse("f(a)g[b]<'c'>", &schemas),
-        tuple(vec![lean_text("a"), list(vec![lean_text("b"), text("c")])])
+        tuple(vec![text("a"), list(vec![text("b"), text("c")])])
     );
 }
 
@@ -212,15 +179,12 @@ fn terminal_spills_must_be_last() {
     parse_err("f(a)[b]<c d e>g(e)", &schemas);
     parse_err("f(a)bit'01'g(c)", &schemas);
     parse_err("f(a)g'x'h(c)", &schemas);
-    parse_err("f(a)_'x'g(c)", &schemas);
-    parse_err("f(a)_'x'{b}", &schemas);
     parse_err("f(a)'b'{c}", &schemas);
     parse_err("f(a)<b c d>[e]", &schemas);
     parse_err("f(a)<b c d>'e'", &schemas);
     parse_err("f(a)<'b'>g(c)", &schemas);
     parse_err("f(a)[b]<'c'>g(d)", &schemas);
     parse_err("f(a)bit<'01'>g(c)", &schemas);
-    parse_err("f(a)_'x'g(c)", &schemas);
     parse_err("f(a)u<'x'>g(c)", &schemas);
     parse_err("f(a)g<'x'>h(c)", &schemas);
     parse_err("f(a)bit<''>[b]", &schemas);
@@ -242,28 +206,28 @@ fn initial_non_container_payloads_cannot_host() {
 #[test]
 fn containers_are_spill_hosts() {
     let schemas = ext();
-    assert_eq!(parse("[a][b]", &schemas), list(vec![lean_text("a"), list(vec![lean_text("b")])]));
-    assert_eq!(parse("(a)(b)", &schemas), tuple(vec![lean_text("a"), tuple(vec![lean_text("b")])]));
+    assert_eq!(parse("[a][b]", &schemas), list(vec![text("a"), list(vec![text("b")])]));
+    assert_eq!(parse("(a)(b)", &schemas), tuple(vec![text("a"), tuple(vec![text("b")])]));
     assert_eq!(
         parse("{a}[b]", &schemas),
-        map(vec![("a", Repr::Bit(Bit::new())), ("", list(vec![lean_text("b")]))])
+        map(vec![("a", Repr::Bit(Bit::new())), ("", list(vec![text("b")]))])
     );
-    assert_eq!(parse("[a]'b'", &schemas), list(vec![lean_text("a"), text("b")]));
-    assert_eq!(parse("[a]g(c)", &schemas), list(vec![lean_text("a"), tuple(vec![lean_text("c")])]));
+    assert_eq!(parse("[a]'b'", &schemas), list(vec![text("a"), text("b")]));
+    assert_eq!(parse("[a]g(c)", &schemas), list(vec![text("a"), tuple(vec![text("c")])]));
     assert_eq!(
         parse("{a}g(c)", &schemas),
-        map(vec![("a", Repr::Bit(Bit::new())), ("", tuple(vec![lean_text("c")]))])
+        map(vec![("a", Repr::Bit(Bit::new())), ("", tuple(vec![text("c")]))])
     );
-    assert_eq!(parse("(a)bit'01'", &schemas), tuple(vec![lean_text("a"), bit("01")]));
+    assert_eq!(parse("(a)bit'01'", &schemas), tuple(vec![text("a"), bit("01")]));
     assert_eq!(
         parse("[a]<b c d>", &schemas),
-        list(vec![lean_text("a"), tree3(lean_text("b"), lean_text("c"), lean_text("d"))])
+        list(vec![text("a"), tree3(text("b"), text("c"), text("d"))])
     );
     assert_eq!(
         parse("[a]g(c)[d]", &schemas),
-        list(vec![lean_text("a"), tuple(vec![lean_text("c"), list(vec![lean_text("d")])])])
+        list(vec![text("a"), tuple(vec![text("c"), list(vec![text("d")])])])
     );
-    assert_eq!(parse("[a]'b'#63''", &schemas), list(vec![lean_text("a"), text("bc")]));
+    assert_eq!(parse("[a]'b'#63''", &schemas), list(vec![text("a"), text("bc")]));
     parse_err("[a]b", &schemas);
     parse_err("[a]1", &schemas);
     parse_err("[a]'b'[c]", &schemas);
@@ -277,10 +241,10 @@ fn containers_are_spill_hosts() {
 #[test]
 fn comment_payload_can_spill() {
     let schemas = ext();
-    assert_eq!(parse("[a] ![]", &schemas), list(vec![lean_text("a")]));
-    assert_eq!(parse("{a ![]g[1]: b}", &schemas), map(vec![("a", lean_text("b"))]));
-    assert_eq!(parse("[a] ![]g(b)", &schemas), list(vec![lean_text("a")]));
-    assert_eq!(parse("[a] ![]'b'", &schemas), list(vec![lean_text("a")]));
+    assert_eq!(parse("[a] ![]", &schemas), list(vec![text("a")]));
+    assert_eq!(parse("{a ![]g[1]: b}", &schemas), map(vec![("a", text("b"))]));
+    assert_eq!(parse("[a] ![]g(b)", &schemas), list(vec![text("a")]));
+    assert_eq!(parse("[a] ![]'b'", &schemas), list(vec![text("a")]));
     assert_eq!(parse("[ ![]g(b)]", &schemas), list(vec![]));
     assert_eq!(parse("[ ![b]]", &schemas), list(vec![]));
     parse_err("[a]![]g(b)", &schemas);
@@ -343,7 +307,7 @@ fn ill_formed_spill_units() {
 #[test]
 fn comments_break_adjacency() {
     let schemas = ext();
-    assert_eq!(parse("f(a) ![comment]", &schemas), tuple(vec![lean_text("a")]));
+    assert_eq!(parse("f(a) ![comment]", &schemas), tuple(vec![text("a")]));
     parse_err("f(a)![comment]", &schemas);
     parse_err("f(a)![comment]'b'", &schemas);
     parse_err("f(a)![comment]'b'g(c)", &schemas);

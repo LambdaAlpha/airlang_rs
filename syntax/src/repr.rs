@@ -36,10 +36,6 @@ impl Repr {
         Repr::Text(Text::new(value))
     }
 
-    pub fn lean_text(value: impl Into<String>) -> Self {
-        Repr::Text(Text::lean(value))
-    }
-
     pub fn list(items: Vec<Repr>) -> Self {
         Repr::List(List::new(items))
     }
@@ -48,15 +44,16 @@ impl Repr {
         Repr::List(List::tuple(items))
     }
 
-    pub fn map(entries: impl IntoIterator<Item = (String, Repr)>) -> Self {
-        Repr::Map(Map::from_iter(entries))
+    pub fn map<K>(entries: impl IntoIterator<Item = (K, Repr)>) -> Self
+    where K: Into<Text> {
+        Repr::Map(entries.into_iter().map(|(key, value)| (key.into(), value)).collect())
     }
 
     pub fn tree(left: Option<Box<Tree<Repr>>>, root: Repr, right: Option<Box<Tree<Repr>>>) -> Self {
         Repr::Tree(Tree::new(left, root, right))
     }
 
-    pub fn key_value(key: impl Into<String>, value: Repr) -> Self {
+    pub fn key_value(key: impl Into<Text>, value: Repr) -> Self {
         Repr::KeyValue(Box::new(KeyValue::new(key, value)))
     }
 
@@ -155,13 +152,7 @@ impl FmtRepr for Repr {
             Repr::Bit(_) => ReprType::Bit,
             Repr::Int(_) => ReprType::Int,
             Repr::Decimal(_) => ReprType::Decimal,
-            Repr::Text(value) => {
-                if value.is_lean() {
-                    ReprType::LeanText
-                } else {
-                    ReprType::Text
-                }
-            },
+            Repr::Text(_) => ReprType::Text,
             Repr::List(value) => {
                 if value.is_tuple() {
                     ReprType::Tuple

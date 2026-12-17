@@ -509,7 +509,7 @@ impl<'a, T: ParseRepr, E: Display> Parser<'a, T, E> {
         } else if let Some(f) = word.chars().next().and_then(|c| self.schemas.first_fn(c)) {
             f(word).map_err(|e| self.err_at(pos, e.to_string()))?
         } else {
-            T::from(Text::lean(word.to_owned()))
+            T::from(Text::new(word.to_owned()))
         };
         Ok(Node::Value { value, pos })
     }
@@ -719,14 +719,14 @@ impl<'a, T: ParseRepr, E: Display> Parser<'a, T, E> {
         self.peek().is_some_and(is_form_start)
     }
 
-    fn insert_map(&self, map: &mut Map<T>, key: String, value: T) -> Result<(), ParseError> {
+    fn insert_map(&self, map: &mut Map<T>, key: Text, value: T) -> Result<(), ParseError> {
         if map.insert(key, value) { Ok(()) } else { Err(self.err("duplicate map key")) }
     }
 
-    fn parse_key(&mut self) -> Result<String, ParseError> {
+    fn parse_key(&mut self) -> Result<Text, ParseError> {
         match self.peek() {
-            Some('\'') => self.parse_text(),
-            Some(c) if is_word_char(c) => Ok(self.parse_word()?.to_owned()),
+            Some('\'') => Ok(Text::new(self.parse_text()?)),
+            Some(c) if is_word_char(c) => Ok(Text::new(self.parse_word()?.to_owned())),
             _ => Err(self.err("expected a map key")),
         }
     }

@@ -16,10 +16,6 @@ fn parse_err(src: &str) {
     }
 }
 
-fn lean_text(value: &str) -> Repr {
-    Repr::lean_text(value)
-}
-
 fn text(value: &str) -> Repr {
     Repr::text(value)
 }
@@ -59,28 +55,14 @@ fn text_examples() {
 }
 
 #[test]
-fn lean_text_examples() {
+fn plain_text_examples() {
     for src in ["a", "a_string", "str2", "%", "+", "+=", "+u", "?a", "a?", "!", "?"] {
-        assert_eq!(parse(src), lean_text(src), "lean text literal `{src}`");
+        assert_eq!(parse(src), text(src), "plain text literal `{src}`");
     }
 
-    assert_eq!(parse("a-b"), lean_text("a-b"));
-    assert_eq!(parse("a.b.c"), lean_text("a.b.c"));
-    assert_eq!(parse("_'[0, 1, 2]'"), lean_text("[0, 1, 2]"));
-    assert_eq!(parse(r#"_'"a"'^'a'^#3f#27#22#29#20#28''"#), lean_text(r#""a"'a'?'") ("#));
-    assert_eq!(
-        parse(
-            r#"_'abcdefghijklmnopqrstuvwxyz'_
-'()[]{}<>\|/'^_
-'"`^*+=-~_.,:;!?@#$%&'_!this is a comment
-' 0123456789'_
-'ABCDEFGHIJKLMNOPQRSTUVWXYZ'"#
-        ),
-        lean_text(
-            "abcdefghijklmnopqrstuvwxyz()[]{}<>\\|/'\"`^*+=-~_.,:;!?@#$%& \
-             0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-        )
-    );
+    assert_eq!(parse("a-b"), text("a-b"));
+    assert_eq!(parse("a.b.c"), text("a.b.c"));
+    assert_eq!(parse("'a'"), parse("a"));
 }
 
 #[test]
@@ -160,7 +142,7 @@ fn tree_examples() {
 fn comment_examples() {
     for src in ["!<a>", "!(a, b)", "![a, b]", "!{a}", "!'comment'"] {
         let value = parse(&format!("{src} a"));
-        assert_eq!(value, lean_text("a"), "comment `{src}`");
+        assert_eq!(value, text("a"), "comment `{src}`");
         parse_err(src);
     }
 }

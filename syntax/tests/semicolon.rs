@@ -15,8 +15,8 @@ fn parse_err(src: &str) {
     }
 }
 
-fn lean_text(value: &str) -> Repr {
-    Repr::lean_text(value)
+fn text(value: &str) -> Repr {
+    Repr::text(value)
 }
 
 fn list(items: Vec<Repr>) -> Repr {
@@ -54,21 +54,17 @@ fn examples() {
     assert_eq!(
         parse("[a, b c d, e f g]"),
         list(vec![
-            lean_text("a"),
-            tree3(lean_text("b"), lean_text("c"), lean_text("d")),
-            tree3(lean_text("e"), lean_text("f"), lean_text("g"))
+            text("a"),
+            tree3(text("b"), text("c"), text("d")),
+            tree3(text("e"), text("f"), text("g"))
         ])
     );
     assert_eq!(
         parse("[a, b c d; e f, g h i]"),
         list(vec![
-            lean_text("a"),
-            tree_with_left(
-                tree3(lean_text("b"), lean_text("c"), lean_text("d")),
-                lean_text("e"),
-                lean_text("f")
-            ),
-            tree3(lean_text("g"), lean_text("h"), lean_text("i"))
+            text("a"),
+            tree_with_left(tree3(text("b"), text("c"), text("d")), text("e"), text("f")),
+            tree3(text("g"), text("h"), text("i"))
         ])
     );
 }
@@ -89,24 +85,24 @@ fn left_nesting() {
         parse("a b c; d e; f g"),
         Repr::tree(
             Some(leaf(Repr::tree(
-                Some(leaf(tree3(lean_text("a"), lean_text("b"), lean_text("c")))),
-                lean_text("d"),
-                Some(leaf(lean_text("e")))
+                Some(leaf(tree3(text("a"), text("b"), text("c")))),
+                text("d"),
+                Some(leaf(text("e")))
             ))),
-            lean_text("f"),
-            Some(leaf(lean_text("g")))
+            text("f"),
+            Some(leaf(text("g")))
         )
     );
     assert_eq!(
         parse("a; b c; d e; f g"),
         Repr::tree(
             Some(leaf(Repr::tree(
-                Some(leaf(tree3(lean_text("a"), lean_text("b"), lean_text("c")))),
-                lean_text("d"),
-                Some(leaf(lean_text("e")))
+                Some(leaf(tree3(text("a"), text("b"), text("c")))),
+                text("d"),
+                Some(leaf(text("e")))
             ))),
-            lean_text("f"),
-            Some(leaf(lean_text("g")))
+            text("f"),
+            Some(leaf(text("g")))
         )
     );
 }
@@ -134,11 +130,7 @@ fn trailing_semicolon() {
 
 #[test]
 fn containers_allow_semicolon() {
-    let tree = tree_with_left(
-        tree3(lean_text("a"), lean_text("b"), lean_text("c")),
-        lean_text("d"),
-        lean_text("e"),
-    );
+    let tree = tree_with_left(tree3(text("a"), text("b"), text("c")), text("d"), text("e"));
     assert_eq!(parse("[a b c; d e]"), list(vec![tree.clone()]));
     assert_eq!(parse("[a; b c]"), list(vec![parse("a b c")]));
     assert_eq!(parse("(a b c; d e)"), tuple(vec![tree]));
@@ -146,37 +138,22 @@ fn containers_allow_semicolon() {
         parse("{k : a b c; d e}"),
         map(vec![(
             "k",
-            tree_with_left(
-                tree3(lean_text("a"), lean_text("b"), lean_text("c")),
-                lean_text("d"),
-                lean_text("e")
-            )
+            tree_with_left(tree3(text("a"), text("b"), text("c")), text("d"), text("e"))
         )])
     );
     assert_eq!(
         parse("{k : a b c; d e, j : f}"),
         map(vec![
-            (
-                "k",
-                tree_with_left(
-                    tree3(lean_text("a"), lean_text("b"), lean_text("c")),
-                    lean_text("d"),
-                    lean_text("e")
-                )
-            ),
-            ("j", lean_text("f"))
+            ("k", tree_with_left(tree3(text("a"), text("b"), text("c")), text("d"), text("e"))),
+            ("j", text("f"))
         ])
     );
     assert_eq!(
         parse("[a, b c d; e f, g h i]"),
         list(vec![
-            lean_text("a"),
-            tree_with_left(
-                tree3(lean_text("b"), lean_text("c"), lean_text("d")),
-                lean_text("e"),
-                lean_text("f")
-            ),
-            tree3(lean_text("g"), lean_text("h"), lean_text("i"))
+            text("a"),
+            tree_with_left(tree3(text("b"), text("c"), text("d")), text("e"), text("f")),
+            tree3(text("g"), text("h"), text("i"))
         ])
     );
     assert_eq!(parse("[a b c;]"), list(vec![parse("a b c")]));
@@ -206,17 +183,17 @@ fn semicolon_with_markers() {
     assert_eq!(
         parse("_ a b; c d"),
         Repr::tree(
-            Some(leaf(Repr::tree(None, lean_text("a"), Some(leaf(lean_text("b")))))),
-            lean_text("c"),
-            Some(leaf(lean_text("d")))
+            Some(leaf(Repr::tree(None, text("a"), Some(leaf(text("b")))))),
+            text("c"),
+            Some(leaf(text("d")))
         )
     );
     assert_eq!(
         parse("a b _; c d"),
         Repr::tree(
-            Some(leaf(Repr::tree(Some(leaf(lean_text("a"))), lean_text("b"), None))),
-            lean_text("c"),
-            Some(leaf(lean_text("d")))
+            Some(leaf(Repr::tree(Some(leaf(text("a"))), text("b"), None))),
+            text("c"),
+            Some(leaf(text("d")))
         )
     );
     parse_err("a _ b; c d");
@@ -224,9 +201,7 @@ fn semicolon_with_markers() {
 
 #[test]
 fn semicolon_is_a_delimiter() {
-    assert_eq!(parse("_';'"), lean_text(";"));
     assert_eq!(parse("';'"), Repr::text(";"));
-    assert_eq!(parse("_'a;b'"), lean_text("a;b"));
     assert_eq!(parse("{'a;b' : 1}"), map(vec![("a;b", parse("1"))]));
     parse_err(";");
     parse_err("a;b");
@@ -257,11 +232,11 @@ fn formatting_semicolons() {
     assert_eq!(fmt(&value, FmtOptions::default()), "a b c; d e");
     assert_eq!(
         fmt(&value, FmtOptions { normalized: true, ..Default::default() }),
-        "<_'a' _'b' _'c'> _'d' _'e'"
+        "<'a' 'b' 'c'> 'd' 'e'"
     );
     assert_eq!(
         fmt(&value, FmtOptions { compact: true, ..Default::default() }),
-        "<_'a' _'b' _'c'> _'d' _'e'"
+        "<'a' 'b' 'c'> 'd' 'e'"
     );
     assert_eq!(fmt(&value, FmtOptions { pretty: true, ..Default::default() }), "a b c; d e");
 
@@ -269,7 +244,7 @@ fn formatting_semicolons() {
     assert_eq!(fmt(&nested, FmtOptions::default()), "a b c; d e; f g");
     assert_eq!(
         fmt(&nested, FmtOptions { normalized: true, ..Default::default() }),
-        "<<_'a' _'b' _'c'> _'d' _'e'> _'f' _'g'"
+        "<<'a' 'b' 'c'> 'd' 'e'> 'f' 'g'"
     );
     assert_eq!(parse(&fmt(&nested, FmtOptions::default())), nested);
     assert_eq!(fmt(&parse("a; b c"), FmtOptions::default()), "a b c");
@@ -279,7 +254,7 @@ fn formatting_semicolons() {
     assert_eq!(fmt(&grouped, FmtOptions::default()), "a b c; d e");
     assert_eq!(
         fmt(&grouped, FmtOptions { normalized: true, ..Default::default() }),
-        "<_'a' _'b' _'c'> _'d' _'e'"
+        "<'a' 'b' 'c'> 'd' 'e'"
     );
     assert_eq!(parse(&fmt(&grouped, FmtOptions::default())), grouped);
     assert_eq!(parse(&fmt(&nested, FmtOptions { normalized: true, ..Default::default() })), nested);
@@ -291,7 +266,7 @@ fn formatting_semicolons_in_containers() {
     assert_eq!(fmt(&example, FmtOptions::default()), "[a, b c d; e f, g h i]");
     assert_eq!(
         fmt(&example, FmtOptions { normalized: true, ..Default::default() }),
-        "[_'a', <_'b' _'c' _'d'> _'e' _'f', _'g' _'h' _'i']"
+        "['a', <'b' 'c' 'd'> 'e' 'f', 'g' 'h' 'i']"
     );
 
     let item = parse("[a b c; d e]");
@@ -302,7 +277,7 @@ fn formatting_semicolons_in_containers() {
     assert_eq!(fmt(&deeper, FmtOptions::default()), "[a b c; d e; f g]");
     assert_eq!(
         fmt(&deeper, FmtOptions { normalized: true, ..Default::default() }),
-        "[<<_'a' _'b' _'c'> _'d' _'e'> _'f' _'g']"
+        "[<<'a' 'b' 'c'> 'd' 'e'> 'f' 'g']"
     );
     assert_eq!(parse(&fmt(&deeper, FmtOptions::default())), deeper);
 
@@ -310,7 +285,7 @@ fn formatting_semicolons_in_containers() {
     assert_eq!(fmt(&map, FmtOptions::default()), "{k : a b c; d e}");
     assert_eq!(
         fmt(&map, FmtOptions { normalized: true, ..Default::default() }),
-        "{'k' : <_'a' _'b' _'c'> _'d' _'e'}"
+        "{'k' : <'a' 'b' 'c'> 'd' 'e'}"
     );
     assert_eq!(parse(&fmt(&map, FmtOptions::default())), map);
 }

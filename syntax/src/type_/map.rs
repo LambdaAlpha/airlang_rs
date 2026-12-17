@@ -1,9 +1,11 @@
-/// An ordered map with string keys.
+use crate::type_::Text;
+
+/// An ordered map with text keys.
 ///
 /// Iteration order is insertion order. Equality is order-sensitive.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Map<T> {
-    entries: Vec<(String, T)>,
+    entries: Vec<(Text, T)>,
 }
 
 impl<T> Map<T> {
@@ -19,38 +21,39 @@ impl<T> Map<T> {
         self.entries.is_empty()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &T)> {
-        self.entries.iter().map(|(k, v)| (k.as_str(), v))
+    pub fn iter(&self) -> impl Iterator<Item = (&Text, &T)> {
+        self.entries.iter().map(|(k, v)| (k, v))
     }
 
-    pub fn keys(&self) -> impl Iterator<Item = &str> {
-        self.entries.iter().map(|(k, _)| k.as_str())
+    pub fn keys(&self) -> impl Iterator<Item = &Text> {
+        self.entries.iter().map(|(k, _)| k)
     }
 
     pub fn values(&self) -> impl Iterator<Item = &T> {
         self.entries.iter().map(|(_, v)| v)
     }
 
-    pub fn get(&self, key: &str) -> Option<&T> {
-        self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    pub fn get(&self, key: impl AsRef<str>) -> Option<&T> {
+        let key = key.as_ref();
+        self.entries.iter().find(|(k, _)| k.as_str() == key).map(|(_, v)| v)
     }
 
-    pub fn contains_key(&self, key: &str) -> bool {
+    pub fn contains_key(&self, key: impl AsRef<str>) -> bool {
         self.get(key).is_some()
     }
 
     /// Insert a value. Returns `false` and leaves the map unchanged when the
     /// key already exists.
-    pub fn insert(&mut self, key: impl Into<String>, value: T) -> bool {
+    pub fn insert(&mut self, key: impl Into<Text>, value: T) -> bool {
         let key = key.into();
-        if self.contains_key(&key) {
+        if self.contains_key(key.as_str()) {
             return false;
         }
         self.entries.push((key, value));
         true
     }
 
-    pub fn into_entries(self) -> Vec<(String, T)> {
+    pub fn into_entries(self) -> Vec<(Text, T)> {
         self.entries
     }
 }
@@ -62,17 +65,17 @@ impl<T> Default for Map<T> {
 }
 
 impl<T> IntoIterator for Map<T> {
-    type Item = (String, T);
-    type IntoIter = std::vec::IntoIter<(String, T)>;
+    type Item = (Text, T);
+    type IntoIter = std::vec::IntoIter<(Text, T)>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.entries.into_iter()
     }
 }
 
-impl<T> FromIterator<(String, T)> for Map<T> {
+impl<T> FromIterator<(Text, T)> for Map<T> {
     /// Duplicate keys are ignored; the first value wins.
-    fn from_iter<I: IntoIterator<Item = (String, T)>>(iter: I) -> Self {
+    fn from_iter<I: IntoIterator<Item = (Text, T)>>(iter: I) -> Self {
         let mut map = Self::new();
         for (key, value) in iter {
             map.insert(key, value);

@@ -1,29 +1,15 @@
 use std::borrow::Borrow;
 use std::ops::Deref;
 
-/// A text or lean text value.
-///
-/// Text and lean text values share this type. `lean` is `false` for text
-/// values and `true` for lean text values. The flag participates in
-/// equality.
+/// A text value.
 #[derive(Clone, Default, PartialEq, Eq, Hash)]
 pub struct Text {
     value: String,
-    lean: bool,
 }
 
 impl Text {
     pub fn new(value: impl Into<String>) -> Self {
-        Self { value: value.into(), lean: false }
-    }
-
-    pub fn lean(value: impl Into<String>) -> Self {
-        Self { value: value.into(), lean: true }
-    }
-
-    /// True for lean text values, false for text values.
-    pub fn is_lean(&self) -> bool {
-        self.lean
+        Self { value: value.into() }
     }
 
     pub fn as_str(&self) -> &str {

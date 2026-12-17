@@ -1,18 +1,20 @@
+use crate::type_::Text;
+
 /// A key-value pair.
 ///
-/// The key is a string and the value is an arbitrary value.
+/// The key is a text and the value is an arbitrary value.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct KeyValue<T> {
-    key: String,
+    key: Text,
     value: T,
 }
 
 impl<T> KeyValue<T> {
-    pub fn new(key: impl Into<String>, value: T) -> Self {
+    pub fn new(key: impl Into<Text>, value: T) -> Self {
         Self { key: key.into(), value }
     }
 
-    pub fn key(&self) -> &str {
+    pub fn key(&self) -> &Text {
         &self.key
     }
 
@@ -20,7 +22,7 @@ impl<T> KeyValue<T> {
         &self.value
     }
 
-    pub fn into_key(self) -> String {
+    pub fn into_key(self) -> Text {
         self.key
     }
 

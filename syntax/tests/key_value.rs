@@ -4,6 +4,7 @@ use airlang_syntax::KeyValue;
 use airlang_syntax::Map;
 use airlang_syntax::Repr;
 use airlang_syntax::ReprType;
+use airlang_syntax::Text;
 use airlang_syntax::Tree;
 
 fn parse(src: &str) -> Repr {
@@ -14,10 +15,6 @@ fn parse_err(src: &str) {
     if let Ok(value) = src.parse::<Repr>() {
         panic!("`{src}` should not parse, got {value}");
     }
-}
-
-fn lean_text(value: &str) -> Repr {
-    Repr::lean_text(value)
 }
 
 fn text(value: &str) -> Repr {
@@ -77,13 +74,13 @@ fn roundtrip(repr: &Repr) {
 
 #[test]
 fn examples() {
-    assert_eq!(parse("a b c: d"), tree3(lean_text("a"), lean_text("b"), kv("c", lean_text("d"))));
-    assert_eq!(parse("a: c d e"), kv("a", tree3(lean_text("c"), lean_text("d"), lean_text("e"))));
-    assert_eq!(parse("a: b: c"), kv("a", kv("b", lean_text("c"))));
-    let left = leaf(tree3(lean_text("a"), lean_text("b"), lean_text("c")));
-    let right = leaf(kv("e", lean_text("f")));
-    assert_eq!(parse("a b c; d e: f"), tree(Some(left), lean_text("d"), Some(right)));
-    assert_eq!(parse("a: b; c d"), kv("a", tree3(lean_text("b"), lean_text("c"), lean_text("d"))));
+    assert_eq!(parse("a b c: d"), tree3(text("a"), text("b"), kv("c", text("d"))));
+    assert_eq!(parse("a: c d e"), kv("a", tree3(text("c"), text("d"), text("e"))));
+    assert_eq!(parse("a: b: c"), kv("a", kv("b", text("c"))));
+    let left = leaf(tree3(text("a"), text("b"), text("c")));
+    let right = leaf(kv("e", text("f")));
+    assert_eq!(parse("a b c; d e: f"), tree(Some(left), text("d"), Some(right)));
+    assert_eq!(parse("a: b; c d"), kv("a", tree3(text("b"), text("c"), text("d"))));
 }
 
 #[test]
@@ -95,23 +92,22 @@ fn invalid_examples() {
 
 #[test]
 fn key_forms() {
-    assert_eq!(parse("a : b"), kv("a", lean_text("b")));
-    assert_eq!(parse("'a': b"), kv("a", lean_text("b")));
-    assert_eq!(parse("'a:b': c"), kv("a:b", lean_text("c")));
-    assert_eq!(parse("a ![]: b"), kv("a", lean_text("b")));
-    assert_eq!(parse("a: ![] b"), kv("a", lean_text("b")));
-    assert_eq!(parse("_: b"), kv("_", lean_text("b")));
-    assert_eq!(parse("true: b"), kv("true", lean_text("b")));
+    assert_eq!(parse("a : b"), kv("a", text("b")));
+    assert_eq!(parse("'a': b"), kv("a", text("b")));
+    assert_eq!(parse("'a:b': c"), kv("a:b", text("c")));
+    assert_eq!(parse("a ![]: b"), kv("a", text("b")));
+    assert_eq!(parse("a: ![] b"), kv("a", text("b")));
+    assert_eq!(parse("_: b"), kv("_", text("b")));
+    assert_eq!(parse("true: b"), kv("true", text("b")));
     parse_err("bit'01': b");
 }
 
 #[test]
 fn odd_positions() {
-    let right =
-        Tree::new(Some(leaf(lean_text("c"))), lean_text("d"), Some(leaf(kv("e", lean_text("f")))));
+    let right = Tree::new(Some(leaf(text("c"))), text("d"), Some(leaf(kv("e", text("f")))));
     assert_eq!(
         parse("a b c d e: f"),
-        tree(Some(leaf(lean_text("a"))), lean_text("b"), Some(Box::new(right)),)
+        tree(Some(leaf(text("a"))), text("b"), Some(Box::new(right)),)
     );
     parse_err("a b c d: e");
     parse_err("a: b c: d");
@@ -121,11 +117,11 @@ fn odd_positions() {
 fn tree_positions() {
     assert_eq!(
         parse("a <b: c> d"),
-        tree(Some(leaf(lean_text("a"))), kv("b", lean_text("c")), Some(leaf(lean_text("d"))))
+        tree(Some(leaf(text("a"))), kv("b", text("c")), Some(leaf(text("d"))))
     );
     assert_eq!(
         parse("<a: b> c d"),
-        tree(Some(leaf(kv("a", lean_text("b")))), lean_text("c"), Some(leaf(lean_text("d"))))
+        tree(Some(leaf(kv("a", text("b")))), text("c"), Some(leaf(text("d"))))
     );
     roundtrip(&parse("a <b: c> d"));
     roundtrip(&parse("<a: b> c d"));
@@ -133,17 +129,24 @@ fn tree_positions() {
 
 #[test]
 fn api() {
-    let value = KeyValue::new("a", lean_text("b"));
-    assert_eq!(value.key(), "a");
-    assert_eq!(value.value(), &lean_text("b"));
-    assert_eq!(value.clone().into_key(), "a");
-    assert_eq!(value.clone().into_value(), lean_text("b"));
-    assert_eq!(Repr::from(value), kv("a", lean_text("b")));
+    let key = Text::new("a");
+    let value = KeyValue::new(key.clone(), text("b"));
+    assert_eq!(value.key(), &key);
+    assert_eq!(value.value(), &text("b"));
+    assert_eq!(value.clone().into_key(), key);
+    assert_eq!(value.clone().into_value(), text("b"));
+    assert_eq!(Repr::from(value), kv("a", text("b")));
+
+    let mut map = Map::new();
+    assert!(map.insert(key.clone(), text("b")));
+    assert_eq!(map.keys().next(), Some(&key));
+    assert_eq!(map.get("a"), Some(&text("b")));
+    assert_eq!(map.get(&key), Some(&text("b")));
+    assert_eq!(map.into_entries(), vec![(key, text("b"))]);
 }
 
 #[test]
 fn colon_is_global_delimiter() {
-    assert_eq!(parse("_'a:b'"), lean_text("a:b"));
     assert_eq!(parse("'a:b'"), text("a:b"));
     for src in ["a:b", ":", ":a", "a:", "{, a:b 1}", "{, : 1}", "(, :)"] {
         parse_err(src);
@@ -152,10 +155,10 @@ fn colon_is_global_delimiter() {
 
 #[test]
 fn maps_contain_key_values() {
-    assert_eq!(parse("{a: b: c}"), map(vec![("a", kv("b", lean_text("c")))]));
-    assert_eq!(parse("{a: b : c}"), map(vec![("a", kv("b", lean_text("c")))]));
-    assert_eq!(parse("{a: [b: c]}"), map(vec![("a", list(vec![kv("b", lean_text("c"))]))]));
-    assert_eq!(parse("{a: <b: c>}"), map(vec![("a", kv("b", lean_text("c")))]));
+    assert_eq!(parse("{a: b: c}"), map(vec![("a", kv("b", text("c")))]));
+    assert_eq!(parse("{a: b : c}"), map(vec![("a", kv("b", text("c")))]));
+    assert_eq!(parse("{a: [b: c]}"), map(vec![("a", list(vec![kv("b", text("c"))]))]));
+    assert_eq!(parse("{a: <b: c>}"), map(vec![("a", kv("b", text("c")))]));
     parse_err("{a: b c: d}");
     parse_err("{a: b c:(d) e}");
 }

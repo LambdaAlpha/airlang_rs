@@ -5,6 +5,7 @@ use std::fmt::Write;
 
 use bigdecimal::BigDecimal;
 
+use crate::lexicon::is_plain;
 use crate::type_::Bit;
 use crate::type_::Decimal;
 use crate::type_::Int;
@@ -38,7 +39,6 @@ pub enum ReprType {
     Int,
     Decimal,
     Text,
-    LeanText,
     List,
     Tuple,
     Map,
@@ -178,16 +178,8 @@ fn decimal_normalized(decimal: &Decimal, f: &mut dyn Write) -> std::fmt::Result 
 
 impl FmtRepr for Text {
     fn fmt(&self, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
-        if self.is_lean() {
-            if options.normalized || options.compact {
-                f.write_char('_')?;
-                return fmt_text_literal(self.as_str(), f);
-            }
-            if plain_form(self.as_str()) {
-                return f.write_str(self.as_str());
-            }
-            f.write_char('_')?;
-            return fmt_text_literal(self.as_str(), f);
+        if !options.normalized && !options.compact && plain_form(self) {
+            return f.write_str(self.as_str());
         }
         if options.compact || !options.pretty {
             return fmt_text_literal(self.as_str(), f);
@@ -196,13 +188,14 @@ impl FmtRepr for Text {
     }
 
     fn get_type(&self) -> ReprType {
-        if self.is_lean() { ReprType::LeanText } else { ReprType::Text }
+        ReprType::Text
     }
 }
 
-/// True when a lean text can be written literally in a value position.
-fn plain_form(text: &str) -> bool {
-    if text.is_empty() || !text.chars().all(is_word_char) {
+/// True when a text can be written literally in a value position.
+fn plain_form(text: &Text) -> bool {
+    let text = text.as_str();
+    if !is_plain(text) {
         return false;
     }
     if is_keyword(text) {
@@ -442,7 +435,7 @@ impl<T: FmtRepr> FmtRepr for Map<T> {
 }
 
 fn fmt_map_entry(
-    key: &str, value: &dyn FmtRepr, options: FmtOptions, f: &mut dyn Write,
+    key: &Text, value: &dyn FmtRepr, options: FmtOptions, f: &mut dyn Write,
 ) -> std::fmt::Result {
     fmt_key(key, options, f)?;
     if !options.normalized && !options.compact && value.is_unit() {
@@ -452,7 +445,8 @@ fn fmt_map_entry(
     value.fmt(options, f)
 }
 
-fn fmt_key(key: &str, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
+fn fmt_key(key: &Text, options: FmtOptions, f: &mut dyn Write) -> std::fmt::Result {
+    let key = key.as_str();
     let quoted = options.normalized || options.compact;
     if quoted || !map_key_form(key) {
         fmt_text_literal(key, f)?;

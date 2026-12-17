@@ -70,9 +70,7 @@ Examples:
 ➔ ()[]{}<>\|/'"`^*+=-~_.,:;!?@#$%&🜁'" \t\r\n
 ```
 
-A **lean text** is a text whose characters are all printable ASCII (`0x20`–`0x7E`). A **plain text** is a nonempty lean text containing no delimiter.
-
-A plain text can be written literally as a word. A lean text can be written explicitly as `_'...'`; the quoted part uses the text syntax and must be printable ASCII.
+A plain text is a nonempty text consisting of non-delimiter graphic characters. A plain text can be written literally as a word.
 
 ```text
 a
@@ -86,25 +84,8 @@ str2
 a?
 !
 ?
-
 a-b
-➔ a-b
-
 a.b.c
-➔ a.b.c
-
-_'[0, 1, 2]'
-➔ [0, 1, 2]
-
-_'"a"'^'a'^#3f#27#22#29#20#28''
-➔ "a"'a'?'") (
-
-_'abcdefghijklmnopqrstuvwxyz'_
-'()[]{}<>\|/'^_
-'"`^*+=-~_.,:;!?@#$%&'_!this is a comment
-' 0123456789'_
-'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-➔ abcdefghijklmnopqrstuvwxyz()[]{}<>\|/'"`^*+=-~_.,:;!?@#$%& 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ
 ```
 
 ### 3.2 Bit
@@ -188,7 +169,7 @@ Examples:
 
 ### 3.5 Map and KeyValue
 
-A map is an ordered map of arbitrary length. Keys are arbitrary Unicode strings, values are arbitrary values, and duplicate keys are not allowed.
+A map is an ordered map of arbitrary length. Keys are texts, values are arbitrary values, and duplicate keys are not allowed.
 
 A map is written as `{...}`. Entries are separated by `,`; a trailing comma is optional.
 
