@@ -1,0 +1,191 @@
+(* Air concrete syntax grammar.
+
+   Notation:
+     x = ... ;        production
+     x | y            alternation
+     [ x ]            optional
+     { x }            zero or more
+     "x"              terminal
+     ? ... ?          character class or special sequence
+   Juxtaposition is concatenation; adjacent symbols have no intervening text.
+
+   Whitespace is syntax here. It is matched only by W and the trivia
+   productions below. An unbounded form ends at EOF, ">", or at the comma or
+   closing delimiter of its enclosing container.
+*)
+
+(* ---------- Lexical ---------- *)
+
+W = " " | "\t" | "\n" | "\r\n" ;
+W1 = W, { W } ;
+line_end = "\n" | "\r\n" ;
+indent = { " " | "\t" } ;
+
+delimiter =
+    " " | "," | ";" | ":" | "(" | ")" | "[" | "]" | "{" | "}" | "<" | ">" | "'" ;
+
+graphic = ? Unicode U+0020 through U+007E ? ;
+word = ? one or more graphic characters, none of which is a delimiter ? ;
+word_no_hole = ? a word other than "_" ? ;
+
+(* A word is maximal: it is the longest run of word characters. *)
+
+hex_digit =
+    "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+  | "a" | "b" | "c" | "d" | "e" | "f" ;
+
+text_char = ? any Unicode scalar value except "'", CR, and LF ? ;
+text_line_char = ? any Unicode scalar value except CR and LF ? ;
+
+(* ---------- Trivia ---------- *)
+
+comment = "!", delimited ;
+
+(* Trivia before a form at the start of a sequence or body. A leading comment
+   may start immediately. *)
+lead = { W }, { comment, W1 } ;
+
+(* Trivia required before a following form. Comments must have whitespace on
+   both sides when followed by a form. *)
+sep = W1, { comment, W1 } ;
+
+(* Trivia after a form, before a delimiter, semicolon, comma, or stop. A
+   comment needs leading whitespace, but may directly precede punctuation. *)
+trail = { W }, { W, comment, { W } } ;
+
+(* Trivia in an empty regular container body. A leading comment may be
+   immediately followed by the closing delimiter. *)
+close_void = trail | comment, trail ;
+
+(* ---------- Text ---------- *)
+
+text = text_segment, { text_continuation } ;
+
+text_continuation = text_segment | text_escape, text_segment ;
+
+text_escape =
+      text_indicator, { text_indicator }, [ line_end, indent ]
+  | { text_indicator }, "!", text_comment, line_end, indent ;
+
+text_indicator =
+      "#", hex_digit, { hex_digit }
+  | "_" | "|" | "/" | "^" ;
+
+text_segment = "'", { text_char }, "'" ;
+text_comment = { text_line_char } ;
+
+(* ---------- Forms ---------- *)
+
+document = unbounded ;
+
+word_form = word | prefix ;
+bounded = word_form | delimited ;
+bounded_nonhole = word_no_hole | prefix | delimited ;
+
+prefix = word, delimited ;
+delimited = text | list_form | tuple_form | map_form | group ;
+
+(* Immediate postfix form of a list, tuple, or map. *)
+tail = delimited | prefix ;
+
+group = "<", unbounded, ">" ;
+
+list_form =
+    "[", seq_regular, "]", [ tail ]
+  | "[", ",", seq_compact, "]", [ tail ] ;
+
+tuple_form =
+    "(", seq_regular, ")", [ tail ]
+  | "(", ",", seq_compact, ")", [ tail ] ;
+
+map_form =
+    "{", map_regular, "}", [ tail ]
+  | "{", ",", map_compact, "}", [ tail ] ;
+
+(* Regular bodies use comma-separated unbounded values; compact bodies use
+   whitespace-separated bounded values. *)
+seq_regular =
+    close_void
+  | unbounded, { ",", sep, unbounded }, [ ",", trail ] ;
+
+seq_compact =
+    trail
+  | sep, bounded, { sep, bounded }, trail ;
+
+map_regular =
+    close_void
+  | lead, regular_entry, { ",", sep, regular_entry }, [ ",", trail ] ;
+
+map_compact =
+    trail
+  | sep, compact_entry, { sep, compact_entry }, trail ;
+
+regular_entry = key, trail, [ ":", sep, unbounded ] ;
+compact_entry = key, sep, bounded ;
+
+key = word | text ;
+
+(* ---------- Unbounded forms ---------- *)
+
+hole = "_" ;
+
+odd = hole | bounded_nonhole ;
+root = bounded_nonhole ;
+
+(* A tree sequence containing no key-value pair. *)
+seq_no_kv = odd, [ sep, root, sep, seq_no_kv ] ;
+
+(* A tree sequence whose final odd form is a key-value pair. *)
+seq_kv = key_value | odd, sep, root, sep, seq_kv ;
+
+unbounded =
+    lead, (
+        seq_kv
+      | seq_no_kv, trail,
+        { ";", sep, root, sep, seq_no_kv, trail },
+        [ ";", sep, root, sep, seq_kv
+        | ";", trail
+        ]
+    ) ;
+
+key_value = key, trail, ":", sep, unbounded ;
+
+(* ---------- Context rules ---------- *)
+
+(* A key-value pair is recognized only at an odd position, and its value is the
+   rest of the current unbounded form. It is therefore the final odd form of
+   its sequence; any following semicolons and separators up to the current stop
+   belong to its value. If the pair starts the sequence, the result is the
+   pair; otherwise it is the rightmost leaf of a tree. *)
+
+(* Tree sequences associate to the right: a1 a2 ... an is
+   Tree(a1, a2, Tree(a3, a4, ...)). A semicolon folds the complete sequence on
+   its left into one left operand; the following root and sequence form the
+   next tree node. Repeated semicolons therefore associate to the left. A
+   trailing semicolon leaves the value unchanged. *)
+
+(* A bare "_" is a hole in an odd operand position. It is not a hole before a
+   colon, in a compact value, or in a map key. A hole cannot be a root, cannot
+   be the sole result of an unbounded form, and a tree node cannot have two
+   empty children. When immediately followed by a delimited form, "_" is a
+   prefix word instead. *)
+
+(* A word immediately followed by a delimited form is a prefix-delimited form.
+   A prefix word and its parameter, and a container and its tail, are adjacent:
+   no whitespace or comment is allowed at either boundary. Schema resolution of
+   words and prefixes is semantic and is not expanded here. Keys are texts and
+   are not schema-resolved. *)
+
+(* Where trivia is permitted, "!" immediately followed by a delimited form is
+   a comment and takes precedence over word forms. Elsewhere "!" is an ordinary
+   word character. Comments have a delimited form as payload. The required
+   separation around comments is encoded by lead, sep, trail, and close_void. *)
+
+(* A "!" in text syntax is a text-comment indicator rather than a general
+   comment; the text productions consume it. *)
+
+(* A "#" text escape must contain at least one lowercase hexadecimal digit and
+   must denote a valid Unicode scalar value. *)
+
+(* Map keys are unique. A map tail inserts an empty-string key, so it is
+   invalid when that key already exists. *)
