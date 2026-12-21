@@ -29,7 +29,17 @@
 - **Bounded form**: a word form, a delimited form, or a prefix-delimited form.
 - **Unbounded form**: every form other than a bounded form.
 
-### 2.3 Syntactic Sugar for Prefix-Delimited Forms
+### 2.3 Schemas
+
+A schema set determines how word forms and prefix-delimited forms are interpreted. It has three extensions:
+
+- **Prefix schema**: matches the prefix of a prefix-delimited form; receives its parameter. Example: `bit<'01'>`.
+- **Keyword**: matches a word form by its whole word; receives the word. Example: `true`.
+- **First-character**: matches a word form by its first character; receives the word. Example: `123`.
+
+A prefix-delimited form is resolved by its prefix schema. A word form is resolved by keyword schemas, then first-character schemas, then plain text.
+
+### 2.4 Syntactic Sugar for Prefix-Delimited Forms
 
 - `schema<'...'>` can be written as `schema'...'`.
 - `schema<(...)>` can be written as `schema(...)`.
@@ -173,9 +183,9 @@ A map is an ordered map of arbitrary length. Keys are texts, values are arbitrar
 
 A map is written as `{...}`. Entries are separated by `,`; a trailing comma is optional.
 
-An entry is `key: value`; the key is written as a plain text literal or a text form, and the value is an unbounded form.
+An entry is `key: value`; the value is an unbounded form.
 
-A key-value pair is written as `key: value`; the key is written as a plain text literal or a text form, and the value is an unbounded form.
+A key-value pair is written as `key: value`; the value is an unbounded form.
 
 Syntactic sugar:
 
@@ -204,8 +214,6 @@ A tree is a binary tree; a node's left and right subtrees cannot both be empty.
 A tree value is written as a sequence of an odd number of forms `a1 a2 ... an` separated by whitespace; comments are allowed. In `a b c`, `a` is the left subtree, `b` is the root, and `c` is the right subtree. If `a` or `c` is `_`, that subtree is empty.
 
 The sequence is parsed into a tree by right association. Semicolons adjust the association order: `a1 a2 ... ai; aj ... an` associates like `<a1 a2 ... ai> aj ... an`. A trailing semicolon is optional.
-
-A plain text can be written literally in an unbounded form if its first character is not a digit and it is not `.`, `true`, `false`, or `_`.
 
 Examples:
 
@@ -273,11 +281,7 @@ A `(`, `[`, or `{` immediately followed by `,` starts a compact container. Its e
 
 - `(, ...)`: tuple; each element is a value, written as a bounded form.
 - `[, ...]`: list; each element is a value, written as a bounded form.
-- `{, ...}`: map; each entry is `key value`; the key is a text form and the value is a bounded form.
-
-A map key in a compact map can be written literally if it is a plain text.
-
-A value position is a tuple/list element position or a map value position. A plain text in a value position can be written literally if its first character is not a digit and it is not `.`, `true`, or `false`.
+- `{, ...}`: map; each entry is `key value`; the value is a bounded form.
 
 Examples:
 
